@@ -7,14 +7,24 @@ return {
 		{ "folke/neodev.nvim", opts = {} },
 	},
 	config = function()
-		-- import lspconfig plugin
-		local lspconfig = require("lspconfig")
-
 		-- import mason_lspconfig plugin
-		local mason_lspconfig = require("mason-lspconfig")
+		-- local mason_lspconfig = require("mason-lspconfig")
 
 		-- import cmp-nvim-lsp plugin
 		local cmp_nvim_lsp = require("cmp_nvim_lsp")
+
+		-- used to enable autocompletion (assign to every lsp server config)
+		local capabilities = cmp_nvim_lsp.default_capabilities()
+		vim.lsp.config("luals", {
+			capabilities = capabilities,
+			settings = {
+				Lua = {
+					diagnostics = {
+						globals = { "vim" }, -- Recognize 'vim' as a global variable
+					},
+				},
+			},
+		})
 
 		local keymap = vim.keymap -- for conciseness
 
@@ -70,70 +80,103 @@ return {
 			end,
 		})
 
-		-- used to enable autocompletion (assign to every lsp server config)
-		local capabilities = cmp_nvim_lsp.default_capabilities()
-
 		-- Change the Diagnostic symbols in the sign column (gutter)
 		-- (not in youtube nvim video)
-		local signs = { Error = " ", Warn = " ", Hint = "󰠠 ", Info = " " }
-		for type, icon in pairs(signs) do
-			local hl = "DiagnosticSign" .. type
-			vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
+		vim.diagnostic.config({
+			signs = {
+				text = {
+					[vim.diagnostic.severity.ERROR] = " ",
+					[vim.diagnostic.severity.WARN] = " ",
+					[vim.diagnostic.severity.HINT] = "󰠠 ",
+					[vim.diagnostic.severity.INFO] = " ",
+				},
+				linehl = {
+					[vim.diagnostic.severity.ERROR] = "errorMsg",
+				},
+				numhl = {
+					[vim.diagnostic.severity.WARN] = "warningMsg",
+				},
+			},
+		})
+
+		local project_name = vim.fn.fnamemodify(vim.fn.getcwd(), ":p:h:t")
+		local workspace_dir = "/Users/caugello/Dev/jdtls_data/" .. project_name
+		local config_func = function()
+			local config = {
+				-- The command that starts the language server
+				-- See: https://github.com/eclipse/eclipse.jdt.ls#running-from-the-command-line
+				cmd = {
+
+					-- 💀
+					"/usr/lib/jvm/java-17-openjdk/bin/java", -- or '/path/to/java17_or_newer/bin/java'
+					-- depends on if `java` is in your $PATH env variable and if it points to the right version.
+
+					"-Declipse.application=org.eclipse.jdt.ls.core.id1",
+					"-Dosgi.bundles.defaultStartLevel=4",
+					"-Declipse.product=org.eclipse.jdt.ls.core.product",
+					"-Dlog.protocol=true",
+					"-Dlog.level=ALL",
+					"-Xmx1g",
+					"--add-modules=ALL-SYSTEM",
+					"--add-opens",
+					"java.base/java.util=ALL-UNNAMED",
+					"--add-opens",
+					"java.base/java.lang=ALL-UNNAMED",
+
+					-- 💀
+					"-jar",
+					"/Users/caugello/.local/share/nvim/mason/packages/jdtls/plugins/org.eclipse.equinox.launcher_1.7.0.v20250519-0528.jar",
+					-- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^                                       ^^^^^^^^^^^^^^
+					-- Must point to the                                                     Change this to
+					-- eclipse.jdt.ls installation                                           the actual version
+
+					-- 💀
+					"-configuration",
+					"/Users/caugello/.local/share/nvim/mason/packages/jdtls/config_mac_arm",
+					-- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^        ^^^^^^
+					-- Must point to the                      Change to one of `linux`, `win` or `mac`
+					-- eclipse.jdt.ls installation            Depending on your system.
+
+					-- 💀
+					-- See `data directory configuration` section in the README
+					"-data",
+					workspace_dir,
+				},
+
+				-- 💀
+				-- This is the default if not provided, you can remove it. Or adjust as needed.
+				-- One dedicated LSP server & client will be started per unique root_dir
+				root_dir = require("jdtls.setup").find_root({ ".git", "mvnw", "gradlew" }),
+
+				-- Here you can configure eclipse.jdt.ls specific settings
+				-- See https://github.com/eclipse/eclipse.jdt.ls/wiki/Running-the-JAVA-LS-server-from-the-command-line#initialize-request
+				-- for a list of options
+				settings = {
+					java = {},
+				},
+
+				-- Language server `initializationOptions`
+				-- You need to extend the `bundles` with paths to jar files
+				-- if you want to use additional eclipse.jdt.ls plugins.
+				--
+				-- See https://github.com/mfussenegger/nvim-jdtls#java-debug-installation
+				--
+				-- If you don't plan on using the debugger or other eclipse.jdt.ls plugins you can remove this
+				init_options = {
+					bundles = {},
+				},
+			}
+			-- This starts a new client & server,
+			-- or attaches to an existing client & server depending on the `root_dir`.
+			require("jdtls").start_or_attach(config)
 		end
 
-		mason_lspconfig.setup_handlers({
-			-- default handler for installed servers
-			function(server_name)
-				lspconfig[server_name].setup({
-					capabilities = capabilities,
-				})
-			end,
-			["svelte"] = function()
-				-- configure svelte server
-				lspconfig["svelte"].setup({
-					capabilities = capabilities,
-					on_attach = function(client, bufnr)
-						vim.api.nvim_create_autocmd("BufWritePost", {
-							pattern = { "*.js", "*.ts" },
-							callback = function(ctx)
-								-- Here use ctx.match instead of ctx.file
-								client.notify("$/onDidChangeTsOrJsFile", { uri = ctx.match })
-							end,
-						})
-					end,
-				})
-			end,
-			["graphql"] = function()
-				-- configure graphql language server
-				lspconfig["graphql"].setup({
-					capabilities = capabilities,
-					filetypes = { "graphql", "gql", "svelte", "typescriptreact", "javascriptreact" },
-				})
-			end,
-			["emmet_ls"] = function()
-				-- configure emmet language server
-				lspconfig["emmet_ls"].setup({
-					capabilities = capabilities,
-					filetypes = { "html", "typescriptreact", "javascriptreact", "css", "sass", "scss", "less", "svelte" },
-				})
-			end,
-			["lua_ls"] = function()
-				-- configure lua server (with special settings)
-				lspconfig["lua_ls"].setup({
-					capabilities = capabilities,
-					settings = {
-						Lua = {
-							-- make the language server recognize "vim" global
-							diagnostics = {
-								globals = { "vim" },
-							},
-							completion = {
-								callSnippet = "Replace",
-							},
-						},
-					},
-				})
-			end,
+		vim.lsp.config("*", {
+			capabilities = capabilities,
 		})
+		-- vim.lsp.config("jdtls", {
+		-- 	config = config_func,
+		-- })
+		vim.lsp.enable("jdtls")
 	end,
 }

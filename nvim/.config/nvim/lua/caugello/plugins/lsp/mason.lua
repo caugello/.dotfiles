@@ -37,6 +37,13 @@ return {
 				"emmet_ls",
 				"prismals",
 				"pyright",
+				"gopls",
+				"jdtls",
+			},
+			automatic_enable = {
+				exclude = {
+					"jdtls",
+				},
 			},
 		})
 
@@ -48,6 +55,7 @@ return {
 				"black", -- python formatter
 				"pylint",
 				"eslint_d",
+				"google-java-format",
 			},
 		})
 	end,
