@@ -39,9 +39,9 @@ ShellRoot {
             implicitHeight: theme.height
             color: theme.bg
             anchors { top: true; left: true; right: true }
-            // don't reserve space — we render over whatever else is at the top
-            exclusionMode: ExclusionMode.Ignore
-            exclusiveZone: 0
+            // reserve space so hyprland windows (and their glow) don't run under the bar
+            exclusionMode: ExclusionMode.Normal
+            exclusiveZone: theme.height
 
             RowLayout {
                 anchors.fill: parent
