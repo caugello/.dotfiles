@@ -1,0 +1,13 @@
+[Unit]
+Description=lid/power policy (matrix rice): panel off on AC lid-close, docked stays awake
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/lid-policy.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
