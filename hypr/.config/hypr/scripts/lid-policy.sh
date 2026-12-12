@@ -32,8 +32,9 @@ apply() {
   log "lid=$lid ac=$ac ext=$ext"
 
   if [[ $lid == "open" ]]; then
-    # lid open: internal panel always available (sync_monitors decides on/off
-    # based on external presence anyway; we just make sure it's not disabled)
+    # lid open -> internal panel back on (policy spec).
+    # When docked, sync_monitors will disable it again on the next monitor
+    # event; the debounce in hyprland.lua prevents an enable/disable fight.
     hyprctl eval "hl.monitor({output=\"$INTERNAL\", disabled=false})" >/dev/null 2>&1 || true
     return
   fi
@@ -41,7 +42,10 @@ apply() {
   # lid closed
   if [[ $ext == "yes" ]]; then
     # docked: stay awake (logind HandleLidSwitchDocked=ignore), external only.
-    # nothing to do — sync_monitors already disabled eDP-1 when HDMI came up.
+    # sync_monitors only fires on monitor.added/removed, so closing the lid
+    # with an external attached produces no monitor event — disable eDP-1 here.
+    log "docked + lid closed: disabling $INTERNAL (external only, stay awake)"
+    hyprctl eval "hl.monitor({output=\"$INTERNAL\", disabled=true})" >/dev/null 2>&1 || true
     return
   fi
 

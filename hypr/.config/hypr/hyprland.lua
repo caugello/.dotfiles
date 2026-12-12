@@ -51,7 +51,7 @@ hl.on("hyprland.start", function()
 	-- hl.exec_cmd("nm-applet")
 	-- hl.exec_cmd("waybar & hyprpaper & firefox")
 	-- living background: the machine dreams in katakana (follows whichever monitor is active)
-	hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
+	hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no --panscan=1' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
 	-- bar: noctalia shell (bar + launcher + control center + notifications in one).
 	-- history: ashell 0.11 (config bugs) -> waybar 0.15 (clean, kept at ~/.config/waybar/) -> noctalia 5.4.1
 	hl.exec_cmd("noctalia -d")
@@ -469,20 +469,33 @@ local internal = "eDP-1" -- Verify your laptop display name via `hyprctl monitor
 -- Fallback rule for external monitors
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
+local sync_last = 0
 local function sync_monitors()
+	-- debounce: monitor events can storm after a state change; coalesce
+	local now = os.clock()
+	if now - sync_last < 0.3 then return end
+	sync_last = now
+
 	local external_connected = false
 
 	for _, m in pairs(hl.get_monitors()) do
-		if m.name ~= internal then
+		-- only count ENABLED, non-internal monitors as external; a disabled
+		-- eDP-1 still shows up in the list and would cause a re-disable loop
+		if m.name ~= internal and m.enabled then
 			external_connected = true
 			break
 		end
 	end
 
+	local edp = hl.get_monitor(internal)
 	if external_connected then
-		hl.monitor({ output = internal, disabled = true })
+		if edp and edp.enabled then
+			hl.monitor({ output = internal, disabled = true })
+		end
 	else
-		hl.monitor({ output = internal, disabled = false, mode = "preferred", position = "auto", scale = 2 })
+		if edp and not edp.enabled then
+			hl.monitor({ output = internal, disabled = false, mode = "preferred", position = "auto", scale = 2 })
+		end
 	end
 end
 
