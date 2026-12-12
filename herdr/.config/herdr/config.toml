@@ -1,0 +1,49 @@
+# herdr config — ported from tmux/.tmux.conf
+onboarding = false
+
+[theme]
+name = "catppuccin"
+
+[theme.custom]
+accent = "#ff0446"   # tmux status-fg
+red = "#ff0446"
+
+[keys]
+# tmux: set-option -g prefix C-a
+prefix = "ctrl+a"
+
+# tmux: bind R source-file ~/.tmux.conf
+reload_config = "prefix+shift+r"
+
+# tmux: bind e choose-session
+workspace_picker = ["prefix+w", "prefix+e"]
+
+# tmux: bind space next-window / bind bspace previous-window
+next_tab = ["prefix+n", "prefix+space"]
+previous_tab = ["prefix+p", "prefix+backspace"]
+
+# tmux: bind v split-window -h / bind s split-window -v
+split_vertical = "prefix+v"
+split_horizontal = ["prefix+s", "prefix+minus"]
+# prefix+s is herdr's default for settings; moved to prefix+shift+s
+settings = "prefix+shift+s"
+
+# tmux: bind h/j/k/l select-pane
+focus_pane_left = "prefix+h"
+focus_pane_down = "prefix+j"
+focus_pane_up = "prefix+k"
+focus_pane_right = "prefix+l"
+
+# tmux: bind L clear-history
+clear_pane = "prefix+shift+l"
+
+[ui]
+# tmux: set -g mouse on / tmux-yank clipboard on mouse select
+mouse_capture = true
+copy_on_select = true
+
+[[keys.command]]
+key = "prefix+f"
+type = "plugin_action"
+command = "patchworks.factory.open"
+description = "patchworks factory"

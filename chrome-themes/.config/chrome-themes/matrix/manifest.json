@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "version": "1.0",
+  "name": "Matrix Phosphor",
+  "description": "phosphor green CRT terminal theme. browser UI only -- web pages stay as the webmaster intended.",
+  "theme": {
+    "colors": {
+      "frame": [10, 58, 26],
+      "toolbar": [5, 10, 6],
+      "tab_background_text": [0, 143, 40],
+      "tab_text": [234, 255, 239],
+      "ntp_text": [0, 255, 65],
+      "ntp_link": [125, 255, 158],
+      "ntp_section": [10, 58, 26],
+      "ntp_section_text": [234, 255, 239],
+      "button_background": [5, 10, 6],
+      "toolbar_button_icon": [0, 255, 65],
+      "toolbar_text": [234, 255, 239],
+      "popup_highlight": [10, 58, 26],
+      "popup_highlight_text": [0, 255, 65],
+      "bookmark_text": [0, 143, 40],
+      "omnibox_text": [234, 255, 239],
+      "omnibox_background": [5, 10, 6],
+      "omnibox_popup_background": [5, 10, 6],
+      "omnibox_popup_highlight": [10, 58, 26],
+      "omnibox_popup_highlight_text": [0, 255, 65],
+      "infobar_text": [234, 255, 239],
+      "infobar_background": [10, 58, 26],
+      "infobar_button": [0, 255, 65]
+    },
+    "images": {
+      "theme_frame": "images/theme_frame.png",
+      "theme_toolbar": "images/theme_toolbar.png",
+      "theme_ntp_background": "images/theme_ntp_background.png"
+    },
+    "properties": {
+      "ntp_background_alignment": "center",
+      "ntp_background_repeat": "no-repeat"
+    },
+    "tints": {
+      "buttons": [0.38, 0.6, 0.45],
+      "frame": [0.38, 0.5, 0.3],
+      "toolbar": [0.38, 0.4, 0.25],
+      "background_tab": [0.38, 0.5, 0.35]
+    }
+  }
+}

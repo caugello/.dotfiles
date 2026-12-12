@@ -1,1 +1,21 @@
+# env files
+*.env
+
+# editor/backup junk
+*.bak
+*.bak2
+*~
+.swp.
+
+# generated / large / regenerable
+hypr/.config/hypr/wallpapers/
+*/.config/*/cache/
 nvim/.config/nvim/plugin/packer_compiled.lua
+herdr/.config/herdr/plugins/
+
+# runtime state / sockets
+*.sock
+herdr/.config/herdr/session.json
+herdr/.config/herdr/plugins.json
+.zshrc-envs
+Cached Theme.pak

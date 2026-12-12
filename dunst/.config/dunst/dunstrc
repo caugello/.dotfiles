@@ -1,0 +1,53 @@
+# Red Hat theme for dunst
+[global]
+    monitor = 0
+    follow = mouse
+    width = (280, 380)
+    height = (0, 200)
+    origin = top-right
+    offset = (12, 12)
+    notification_limit = 5
+    progress_bar = true
+    progress_bar_frame_width = 0
+    progress_bar_corner_radius = 4
+    padding = 14
+    horizontal_padding = 16
+    text_icon_padding = 14
+    frame_width = 0
+    gap_size = 8
+    separator_height = 0
+    corner_radius = 8
+    font = Red Hat Text 11
+    markup = full
+    format = "<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    show_age_threshold = 60
+    ellipsize = end
+    ignore_newline = no
+    icon_position = left
+    min_icon_size = 32
+    max_icon_size = 48
+    sticky_history = yes
+    history_length = 30
+    mouse_left_click = do_action, close_current
+    mouse_middle_click = close_all
+    mouse_right_click = close_current
+    highlight = "#00FF41"
+
+[urgency_low]
+    background = "#050A06F0"
+    foreground = "#A3A3A3"
+    highlight = "#008F28"
+    timeout = 4
+
+[urgency_normal]
+    background = "#050A06F0"
+    foreground = "#F0F0F0"
+    timeout = 6
+
+[urgency_critical]
+    background = "#003B1AF5"
+    foreground = "#FFFFFF"
+    highlight = "#EAFFEF"
+    timeout = 0
