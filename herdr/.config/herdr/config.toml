@@ -2,11 +2,27 @@
 onboarding = false
 
 [theme]
+# No built-in matrix theme — use dark base + full custom overrides.
 name = "catppuccin"
 
+# Matrix phosphor palette (~/.dotfiles/noctalia/.config/noctalia/palettes/matrix.json)
 [theme.custom]
-accent = "#ff0446"   # tmux status-fg
-red = "#ff0446"
+accent = "#00FF41"      # mPrimary
+green = "#00FF41"       # mPrimary
+red = "#FF3B30"         # mError
+yellow = "#FFB000"      # terminal yellow
+peach = "#7DFF9E"       # mTertiary (no orange in matrix)
+mauve = "#00B82E"       # mSecondary
+text = "#EAFFEF"        # mOnSurface
+surface0 = "#0A3A1A"    # mSurfaceVariant
+surface1 = "#0A2A12"    # mHover
+overlay0 = "#008F28"    # mOnSurfaceVariant
+overlay1 = "#00B82E"    # mSecondary
+sidebar_bg = "#020A04"  # darkest green-black
+active_row_bg = "#0A2A12"
+selection_bg = "#0A3A1A"
+surface_dim = "#020A04"
+panel_bg = "reset"      # inherit terminal bg (matrix green-on-black)
 
 [keys]
 # tmux: set-option -g prefix C-a

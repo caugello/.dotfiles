@@ -41,13 +41,28 @@ order = [ "default" ]
     auto_hide = false
     start = [ "launcher", "workspaces" ]
     center = [ "clock" ]
-    end = [ "media", "tray", "notifications", "clipboard", "network",
+    end = [ "sysmon-cpu", "sysmon-temp", "sysmon-ram",
+            "media", "tray", "notifications", "clipboard", "network",
             "bluetooth", "volume", "brightness", "battery",
             "control-center", "session" ]
 
 [widget.date]
 type = "clock"
-format = "{:%a %d %b  %H:%M}"   # EU: 24h, DD/MM
+
+[widget.sysmon-cpu]
+type = "sysmon"
+stat = "cpu_usage"
+visualization = "gauge"
+
+[widget.sysmon-temp]
+type = "sysmon"
+stat = "cpu_temp"
+visualization = "gauge"
+
+[widget.sysmon-ram]
+type = "sysmon"
+stat = "ram_pct"
+visualization = "gauge"
 
 [widget.workspaces]
 style = "regular"
@@ -61,3 +76,8 @@ urgent_color = "error"           # #FF3B30 red
 
 [wallpaper]
 enabled = false                   # mpvpaper owns the background
+
+[lockscreen]
+wallpaper = "/var/lib/noctalia-greeter/matrix-rain.png"  # matrix rain on lock
+tint_intensity = 0.0              # no tint — let the rain show
+blur_intensity = 0.0

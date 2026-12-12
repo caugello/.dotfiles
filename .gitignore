@@ -9,6 +9,8 @@
 
 # generated / large / regenerable
 hypr/.config/hypr/wallpapers/
+# wallpaper videos: regenerable via hypr scripts (gen-matrix-video.py, gen-code-rain.py)
+*.mp4
 */.config/*/cache/
 nvim/.config/nvim/plugin/packer_compiled.lua
 herdr/.config/herdr/plugins/

@@ -123,10 +123,10 @@ hl.config({
 		-- MATRIX MODE: windows emit phosphor glow from their edges
 		glow = {
 			enabled = true,
-			range = 24,
-			render_power = 4,
-			color = "rgba(00ff41aa)",
-			color_inactive = "rgba(008f2844)",
+			range = 12,
+			render_power = 3,
+			color = "rgba(00ff4166)",
+			color_inactive = "rgba(008f2833)",
 		},
 
 		-- Change transparency of focused and unfocused windows
@@ -318,6 +318,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + O", hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Session
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("noctalia msg session lock")) -- lock screen
 hl.bind(
 	mainMod .. " + SHIFT + Escape",
 	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'")

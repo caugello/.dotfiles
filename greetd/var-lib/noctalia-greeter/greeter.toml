@@ -1,0 +1,30 @@
+# noctalia-greeter declarative config — matrix phosphor rice
+# palette + wallpaper. UI/Sync never overwrite this file.
+#
+# source of truth: this repo (greetd/var-lib/noctalia-greeter/)
+# install:         sudo ./scripts/install-greeter.sh
+
+[appearance]
+theme_mode = "dark"
+
+[appearance.palette]
+primary            = "#00FF41"
+on_primary         = "#020A04"
+secondary          = "#00B82E"
+on_secondary       = "#020A04"
+tertiary           = "#7DFF9E"
+on_tertiary        = "#020A04"
+error              = "#FF3B30"
+on_error           = "#020A04"
+surface            = "#050A06"
+on_surface         = "#EAFFEF"
+surface_variant    = "#0A3A1A"
+on_surface_variant = "#008F28"
+outline            = "#0A3A1A"
+shadow             = "#000000"
+hover              = "#0A2A12"
+on_hover           = "#EAFFEF"
+
+[appearance.wallpaper]
+path      = "/var/lib/noctalia-greeter/matrix-rain.png"
+fill_mode = "crop"
