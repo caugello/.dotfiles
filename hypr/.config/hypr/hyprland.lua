@@ -56,6 +56,9 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -- no GTK_THEME: when set (even empty) libadwaita ignores ~/.config/gtk-4.0/gtk.css.
 -- The Matrix GTK theme comes from gsettings (gtk-theme = Matrix, set by bootstrap.sh).
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
+-- nvim for anything Hyprland launches (yazi, git...): Fedora's /etc/profile.d says nano
+hl.env("EDITOR", "nvim")
+hl.env("VISUAL", "nvim")
 
 -----------------------
 ----- PERMISSIONS -----

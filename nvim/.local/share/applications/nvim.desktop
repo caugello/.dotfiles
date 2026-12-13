@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim
+GenericName=Text Editor
+Comment=Edit text files in nvim (kitty window)
+Icon=nvim
+# overrides /usr/share/applications/nvim.desktop: that one sets Terminal=true,
+# which xdg-open can't honour on Hyprland (nvim ends up running with no window)
+Exec=kitty --class nvim -o confirm_os_window_close=0 -e nvim %F
+Terminal=false
+MimeType=text/plain;text/markdown;text/x-markdown;application/json;application/x-yaml;application/yaml;application/toml;application/xml;text/xml;text/x-python;text/x-python3;application/x-shellscript;text/x-shellscript;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-go;text/rust;text/x-rust;text/x-java;text/x-lua;text/x-makefile;text/x-cmake;text/x-tex;text/x-log;text/x-ini;text/x-diff;text/x-patch;text/csv;text/x-qml;application/x-desktop;application/javascript;text/javascript;application/typescript;text/css;
+Categories=Utility;TextEditor;Development;
+Keywords=Text;editor;vim;nvim;

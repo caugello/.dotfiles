@@ -13,3 +13,9 @@ title_format   = "yazi: {cwd}"
 wrap       = "no"
 max_width  = 1200
 max_height = 1600
+
+[opener]
+# edit with nvim explicitly (not $EDITOR: Fedora defaults it to nano)
+edit = [
+	{ run = "nvim %s", desc = "nvim", block = true, for = "unix" },
+]

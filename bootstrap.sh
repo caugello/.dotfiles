@@ -50,6 +50,7 @@ LINKS=(
   "gtk/.config/gtk-4.0                               .config/gtk-4.0"
   "yazi/.config/yazi                                 .config/yazi"
   "yazi/.local/share/applications/yazi.desktop       .local/share/applications/yazi.desktop"
+  "nvim/.local/share/applications/nvim.desktop       .local/share/applications/nvim.desktop"
   "tmux/.tmux.conf                                   .tmux.conf"
   "zsh/.config/zshrc                                 .zshrc"
   "bin/.local/bin/tmux-cwd                           .local/bin/tmux-cwd"
@@ -106,6 +107,12 @@ if command -v xdg-mime >/dev/null; then
   have=$(xdg-mime query default inode/directory 2>/dev/null)
   if [[ $have == yazi.desktop ]]; then ok "folders open in yazi"
   else do_ "folders: ${have:-none} -> yazi.desktop"; run xdg-mime default yazi.desktop inode/directory; fi
+  # text / code -> nvim (in kitty, see nvim/.local/share/applications/nvim.desktop)
+  text_types=(text/plain text/markdown text/x-markdown application/json application/x-yaml application/yaml application/toml application/xml text/xml text/x-python text/x-python3 application/x-shellscript text/x-shellscript text/x-csrc text/x-chdr text/x-c++src text/x-c++hdr text/x-go text/rust text/x-rust text/x-java text/x-lua text/x-makefile text/x-cmake text/x-tex text/x-log text/x-ini text/x-diff text/x-patch text/csv text/x-qml application/x-desktop application/javascript text/javascript application/typescript text/css)
+  wrong=()
+  for m in "${text_types[@]}"; do [[ $(xdg-mime query default "$m" 2>/dev/null) == nvim.desktop ]] || wrong+=("$m"); done
+  if (( ${#wrong[@]} )); then do_ "text/code -> nvim (${#wrong[@]} types)"; run xdg-mime default nvim.desktop "${wrong[@]}"
+  else ok "text/code opens in nvim (${#text_types[@]} types)"; fi
 fi
 
 echo "== stale links"

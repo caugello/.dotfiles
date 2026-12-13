@@ -144,6 +144,20 @@ syntax colours), images and video thumbnails right in kitty, pdf, archives.
 
 after upgrading yazi, rerun gen-flavor.py so new icons are covered.
 
+## editor (nvim everywhere)
+
+Fedora's nano-default-editor puts EDITOR=nano in /etc/profile.d; overridden
+at user level, no /etc changes:
+
+    zsh/.config/zshrc                    EDITOR / VISUAL = nvim (shell, git, sudoedit)
+    hypr/.config/hypr/hyprland.lua       same for everything Hyprland launches
+    yazi/.config/yazi/yazi.toml          "edit" runs nvim explicitly
+    nvim/.local/share/applications/nvim.desktop
+                                         replaces Fedora's (Terminal=true, which
+                                         xdg-open can't honour: nvim ran windowless);
+                                         opens nvim in kitty. bootstrap.sh makes it
+                                         the default for 36 text/code types
+
 ## dialogs (gtk)
 
 everything that still pops a toolkit window wears the HUD: file open/save
