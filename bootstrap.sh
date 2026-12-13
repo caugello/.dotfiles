@@ -35,7 +35,6 @@ LINKS=(
   "hypr/.config/hypr/hypridle.conf                   .config/hypr/hypridle.conf"
   "hypr/.config/hypr/hyprtoolkit.conf                .config/hypr/hyprtoolkit.conf"
   "hypr/.config/hypr/scripts                         .config/hypr/scripts"
-  "hypr/.config/hypr/shaders                         .config/hypr/shaders"
   "quickshell/.config/quickshell/matrix-bar          .config/quickshell/matrix-bar"
   "quickshell/.config/quickshell/matrix-launcher     .config/quickshell/matrix-launcher"
   "quickshell/.config/quickshell/matrix-lock         .config/quickshell/matrix-lock"

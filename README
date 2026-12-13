@@ -19,7 +19,7 @@ the link table lives at the top of the script — add new configs there.
 
 | dir            | what                                                              |
 |----------------|-------------------------------------------------------------------|
-| hypr           | hyprland.lua, hypridle.conf, scripts (wallpaper/rain gen), shaders |
+| hypr           | hyprland.lua, hypridle.conf, scripts (wallpaper/rain gen)         |
 | quickshell     | matrix-bar, matrix-launcher, matrix-lock, matrix-greeter (below)  |
 | kitty, nvim, tmux, herdr | terminal, editor, multiplexers (phosphor palette)       |
 | zsh            | .zshrc (secrets stay in untracked ~/.zshrc-envs)                  |
