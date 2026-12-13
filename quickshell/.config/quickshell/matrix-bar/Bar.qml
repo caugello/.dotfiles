@@ -33,10 +33,10 @@ PanelWindow {
     readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
     readonly property var battery: UPower.displayDevice
     readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property var media: {
-        const players = Mpris.players.values
-        return players.find(p => p.isPlaying) ?? null
-    }
+    // media players (playerctld is a proxy that mirrors the active one: skip it);
+    // the widget follows whatever plays, else stays on the last open player, paused
+    readonly property var players: Mpris.players.values.filter(p => !p.dbusName.endsWith(".playerctld"))
+    readonly property var media: players.find(p => p.isPlaying) ?? players[0] ?? null
 
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
     IdleInhibitor { window: bar; enabled: Ui.caffeine }
@@ -258,7 +258,9 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 16
 
-        // now playing (only while something plays)
+        // now playing: while a player is open; dim and marked ‖ when paused.
+        // This is the one place an app's playback lives: its own tray icon is
+        // hidden (see tray below), raise / quit are in the media panel.
         BarItem {
             id: mediaItem
             visible: bar.media !== null
@@ -266,9 +268,10 @@ PanelWindow {
             onRightClicked: bar.media?.togglePlaying()
             onMiddleClicked: bar.media?.next()
             onScrolled: event => event.angleDelta.y > 0 ? bar.media?.previous() : bar.media?.next()
-            Icon { name: "note"; size: 14 }
+            Icon { name: "note"; size: 14; color: bar.media?.isPlaying ? Theme.green : Theme.dim }
             HudText {
-                text: bar.media?.trackTitle ?? ""
+                text: (bar.media?.isPlaying ? "" : "‖ ") + (bar.media?.trackTitle || bar.media?.identity || "")
+                color: bar.media?.isPlaying ? Theme.green : Theme.dim
                 Layout.maximumWidth: 180
                 elide: Text.ElideRight
             }
@@ -327,12 +330,15 @@ PanelWindow {
         HudText { text: "│"; color: Theme.border }
 
         // system tray: icons tinted phosphor; left = activate, right = themed menu,
-        // middle = secondary action, wheel = app scroll
+        // middle = secondary action, wheel = app scroll. Passive items are hidden
+        // (the StatusNotifier spec allows it): Spotify's icon is passive, has no
+        // left-click action, and the media widget already covers it.
         Repeater {
             model: SystemTray.items
             delegate: BarItem {
                 id: tray
                 required property var modelData
+                visible: modelData.status !== Status.Passive
                 onClicked: {
                     if (modelData.onlyMenu && modelData.hasMenu) { Ui.trayItem = modelData; bar.open("tray", tray) }
                     else modelData.activate()

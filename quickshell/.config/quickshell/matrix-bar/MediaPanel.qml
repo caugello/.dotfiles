@@ -5,15 +5,15 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 
 // Media widget (design "// now playing"): player switcher, art, seekable
-// progress, transport + shuffle/loop, ±10s, raise player, live output
-// level visualizer (real Pipewire peaks, not decoration).
+// progress, transport + shuffle/loop, ±10s, show / quit the player, live
+// output level visualizer (real Pipewire peaks, not decoration).
 //   bar: click = open · right-click = play/pause · middle = next · wheel = prev/next
 Popover {
     id: panel
     panel: "media"
     cardWidth: 420
 
-    readonly property var players: Mpris.players.values
+    readonly property var players: Mpris.players.values.filter(p => !p.dbusName.endsWith(".playerctld"))
     property var picked: null
     readonly property var player: (picked && players.includes(picked)) ? picked
                                  : players.find(p => p.isPlaying) ?? players[0] ?? null
@@ -172,6 +172,25 @@ Popover {
                 panel.player.loopState = s === MprisLoopState.None ? MprisLoopState.Playlist
                                        : s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
             }
+        }
+    }
+
+    // the app itself (what its tray icon used to offer)
+    RowLayout {
+        visible: (panel.player?.canRaise ?? false) || (panel.player?.canQuit ?? false)
+        Layout.fillWidth: true
+        spacing: 8
+        HudButton {
+            label: "show " + (panel.player?.identity ?? "")
+            visible: panel.player?.canRaise ?? false
+            onClicked: { panel.player.raise(); Ui.openPanel = "" }
+        }
+        HudButton {
+            label: "quit"
+            danger: true
+            Layout.fillWidth: false
+            visible: panel.player?.canQuit ?? false
+            onClicked: { panel.player.quit(); Ui.openPanel = "" }
         }
     }
 }
