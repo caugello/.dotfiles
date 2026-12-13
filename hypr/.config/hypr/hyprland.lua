@@ -52,15 +52,14 @@ hl.on("hyprland.start", function()
 	-- hl.exec_cmd("waybar & hyprpaper & firefox")
 	-- living background: the machine dreams in katakana (follows whichever monitor is active)
 	hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no --panscan=1' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
-	-- bar: matrix-bar (quickshell) — workspaces/clock/volume/battery/media popovers.
+	-- bar: matrix-bar (quickshell) — floating HUD bar, popovers, notification daemon + toasts.
 	-- history: ashell 0.11 (config bugs) -> waybar 0.15 (clean, kept at ~/.config/waybar/) -> noctalia 5.4.1 -> matrix-bar
 	hl.exec_cmd("quickshell -d --config matrix-bar")
 	-- launcher: matrix-launcher (quickshell) — resident, toggled via IPC on SUPER+D
 	hl.exec_cmd("quickshell -d --config matrix-launcher")
 	-- clipboard history daemon (replaces noctalia clipboard widget)
 	hl.exec_cmd("bash -c 'wl-paste --watch cliphist store' 2>/dev/null")
-	-- notifications: no daemon yet (noctalia's is gone); matrix-bar has none.
-	-- hl.exec_cmd("dunst")
+	-- notifications: matrix-bar is the daemon (bell + toasts).
 end)
 
 -------------------------------
@@ -312,7 +311,7 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("bash -c 'cliphist list | wofi --dmenu | cliphist decode | wl-copy'"))  -- clipboard history
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("wofi --show run"))   -- emoji picker gone; run prompt instead
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("wofi --show run"))   -- control center gone; run prompt instead
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("wofi --show run"))   -- session menu gone; use the bar's ⏻ popover (TODO: wire IPC)
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar toggle power"))   -- session menu (matrix-bar)
 
 -- Window actions
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
@@ -459,6 +458,14 @@ hl.window_rule({
 --     no_anim = true,
 -- })
 -- overlayLayerRule:set_enabled(false)
+
+-- matrix-bar: frosted glass behind the HUD bar, popovers and toasts
+hl.layer_rule({
+	name = "matrix-bar-blur",
+	match = { namespace = "^matrix-bar" },
+	blur = true,
+	ignore_alpha = 0.2,
+})
 
 -- Hyprland-run windowrule
 hl.window_rule({
