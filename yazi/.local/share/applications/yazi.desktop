@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Yazi
+GenericName=File Manager
+Comment=Matrix-themed terminal file manager
+Icon=system-file-manager
+Exec=kitty --class yazi --title yazi -o confirm_os_window_close=0 -e yazi %u
+Terminal=false
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;
+Keywords=files;folders;explorer;browser;

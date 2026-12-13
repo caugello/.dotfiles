@@ -23,7 +23,7 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal = "kitty"
-local fileManager = terminal   -- placeholder until the yazi file manager lands
+local fileManager = "kitty --class yazi --title yazi -o confirm_os_window_close=0 -e yazi"   -- yazi (yazi/), Matrix flavor
 
 -------------------
 ---- AUTOSTART ----

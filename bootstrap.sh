@@ -48,6 +48,8 @@ LINKS=(
   "gtk/.local/share/icons/Matrix                     .local/share/icons/Matrix"
   "gtk/.config/gtk-3.0                               .config/gtk-3.0"
   "gtk/.config/gtk-4.0                               .config/gtk-4.0"
+  "yazi/.config/yazi                                 .config/yazi"
+  "yazi/.local/share/applications/yazi.desktop       .local/share/applications/yazi.desktop"
   "tmux/.tmux.conf                                   .tmux.conf"
   "zsh/.config/zshrc                                 .zshrc"
   "bin/.local/bin/tmux-cwd                           .local/bin/tmux-cwd"
@@ -99,6 +101,13 @@ if command -v gsettings >/dev/null; then
   done
 fi
 
+echo "== default apps"
+if command -v xdg-mime >/dev/null; then
+  have=$(xdg-mime query default inode/directory 2>/dev/null)
+  if [[ $have == yazi.desktop ]]; then ok "folders open in yazi"
+  else do_ "folders: ${have:-none} -> yazi.desktop"; run xdg-mime default yazi.desktop inode/directory; fi
+fi
+
 echo "== stale links"
 for stale in .config/noctalia .config/systemd/user/lid-policy.service; do
   if [[ -L $HOME/$stale && ! -e $HOME/$stale ]]; then do_ "remove dangling $stale"; run rm -f "$HOME/$stale"; fi
@@ -115,6 +124,7 @@ done
 fonts="$(fc-list : family 2>/dev/null)"   # captured: `fc-list | grep -q` trips pipefail
 [[ $fonts == *"Source Code Pro"* ]]  || missing+=("font:Source Code Pro (adobe-source-code-pro-fonts)")
 [[ $fonts == *"Noto Sans CJK JP"* ]] || missing+=("font:Noto Sans CJK JP (google-noto-sans-cjk-fonts)")
+command -v yazi >/dev/null           || missing+=("yazi (run yazi/install.sh: official release, no root)")
 if (( ${#missing[@]} )); then skip "missing: ${missing[*]}"; else ok "all tools and fonts present"; fi
 
 if (( SYSTEM )); then

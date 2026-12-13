@@ -26,6 +26,7 @@ the link table lives at the top of the script — add new configs there.
 | chrome-themes  | browser UI theme (load unpacked; pages untouched)                 |
 | spicetify      | Spotify theme "Matrix" (same HUD look), see below                 |
 | gtk            | "Matrix" GTK3/GTK4/libadwaita theme + icon theme (dialogs)        |
+| yazi           | file manager (SUPER+E): config, matrix flavor, installer          |
 | bin            | ~/.local/bin helpers (tmux-cwd)                                   |
 | greetd         | greetd config + matrix-greeter-launch (installed by --system)     |
 | system         | logind power key + plymouth boot splash, installed by --system    |
@@ -126,6 +127,22 @@ phosphor Liked Songs art. selectors stick to spicetify's stable names
     spicetify apply                      # flatpak: start Spotify again afterwards
 
 a Spotify (flatpak) update drops the patch: run `spicetify backup apply`.
+
+## files (yazi)
+
+SUPER+E opens yazi in its own kitty window; any "open folder" (xdg-open,
+screenshot toast, launcher) goes there too (yazi.desktop is the
+inode/directory default, set by bootstrap.sh). previews: code (matrix
+syntax colours), images and video thumbnails right in kitty, pdf, archives.
+
+    yazi/install.sh             install / update from the official GitHub release
+                                (~/.local/bin, sha256-checked, no repo, no root)
+    yazi/.config/yazi           yazi.toml, theme.toml (small overrides)
+    flavors/matrix.yazi         flavor.toml + tmtheme.xml (code preview colours)
+    yazi/gen-flavor.py          regenerates flavor.toml from yazi's preset:
+                                every icon folded onto the three greens
+
+after upgrading yazi, rerun gen-flavor.py so new icons are covered.
 
 ## dialogs (gtk)
 
