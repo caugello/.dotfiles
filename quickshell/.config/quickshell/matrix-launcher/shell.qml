@@ -551,6 +551,7 @@ ShellRoot {
                                     color: theme.green
                                     visible: searchField.activeFocus
                                     SequentialAnimation on opacity {
+                                        running: searchField.activeFocus   // stop when closed (idle CPU)
                                         loops: Animation.Infinite
                                         NumberAnimation { to: 0; duration: 500 }
                                         NumberAnimation { to: 1; duration: 500 }

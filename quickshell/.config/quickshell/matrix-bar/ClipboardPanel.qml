@@ -117,7 +117,9 @@ Popover {
                     focus: true
                     cursorDelegate: Rectangle {
                         width: 8; color: Theme.green; visible: search.activeFocus
-                        SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                        // only while focused: a looping animation anywhere keeps Qt's render
+                        // loop (the always-visible bar) redrawing at full rate -> iGPU heat
+                        SequentialAnimation on opacity { running: search.activeFocus; loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                     }
                     onTextChanged: { panel.query = text; panel.sel = 0 }
                     Keys.onDownPressed: panel.sel = Math.min(panel.sel + 1, panel.filtered.length - 1)

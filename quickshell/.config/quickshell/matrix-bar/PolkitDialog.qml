@@ -105,7 +105,8 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         x: Math.min(parent.width - 18, 10 + input.mask.length * 13)
                         color: Theme.green
-                        SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                        // only while focused (see ClipboardPanel: looping animations keep the bar redrawing)
+                        SequentialAnimation on opacity { running: input.activeFocus; loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                     }
                     TextInput {
                         id: input
