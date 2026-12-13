@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- matrix — syntax colours for yazi's code preview: phosphor greens, red for errors -->
+<!-- matrix — code preview colours, same roles as nvim's colors/matrix.lua (accent) -->
 <plist version="1.0">
 <dict>
 	<key>name</key><string>Matrix</string>
@@ -10,17 +10,17 @@
 			<key>settings</key>
 			<dict>
 				<key>background</key><string>#020A04</string>
-				<key>foreground</key><string>#00B82E</string>
+				<key>foreground</key><string>#A6DBB0</string>
 				<key>caret</key><string>#00FF41</string>
 				<key>lineHighlight</key><string>#06260D</string>
-				<key>selection</key><string>#0A3A14</string>
+				<key>selection</key><string>#124F24</string>
 				<key>invisibles</key><string>#003B00</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Comment</string>
 			<key>scope</key><string>comment, punctuation.definition.comment</string>
-			<key>settings</key><dict><key>foreground</key><string>#008F11</string><key>fontStyle</key><string>italic</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#5E8C66</string><key>fontStyle</key><string>italic</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Keyword / storage</string>
@@ -30,32 +30,42 @@
 		<dict>
 			<key>name</key><string>String</string>
 			<key>scope</key><string>string, string.quoted, punctuation.definition.string</string>
-			<key>settings</key><dict><key>foreground</key><string>#66FF8C</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#D2F56B</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Number / constant</string>
 			<key>scope</key><string>constant, constant.numeric, constant.language, constant.character</string>
-			<key>settings</key><dict><key>foreground</key><string>#66FF8C</string><key>fontStyle</key><string>bold</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#FFA552</string><key>fontStyle</key><string>bold</string></dict>
 		</dict>
 		<dict>
-			<key>name</key><string>Function / type names</string>
-			<key>scope</key><string>entity.name, entity.name.function, entity.name.type, entity.name.class, support.function, support.type, support.class</string>
-			<key>settings</key><dict><key>foreground</key><string>#00FF41</string></dict>
+			<key>name</key><string>Function names</string>
+			<key>scope</key><string>entity.name.function, support.function, meta.function-call</string>
+			<key>settings</key><dict><key>foreground</key><string>#6CB8FF</string></dict>
+		</dict>
+		<dict>
+			<key>name</key><string>Type names</string>
+			<key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class, storage.type.class</string>
+			<key>settings</key><dict><key>foreground</key><string>#3EE6D2</string></dict>
+		</dict>
+		<dict>
+			<key>name</key><string>Built-ins / escapes</string>
+			<key>scope</key><string>variable.language, constant.character.escape, support.variable</string>
+			<key>settings</key><dict><key>foreground</key><string>#C79BFF</string><key>fontStyle</key><string>italic</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Variables / parameters</string>
 			<key>scope</key><string>variable, variable.parameter, meta.definition.variable</string>
-			<key>settings</key><dict><key>foreground</key><string>#00B82E</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#A6DBB0</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Tags / attributes / keys</string>
 			<key>scope</key><string>entity.name.tag, entity.other.attribute-name, meta.mapping.key, support.type.property-name</string>
-			<key>settings</key><dict><key>foreground</key><string>#00FF41</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#7FE3A0</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Punctuation / operators</string>
 			<key>scope</key><string>punctuation, keyword.operator, meta.brace</string>
-			<key>settings</key><dict><key>foreground</key><string>#008F11</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#4E9A5C</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Markup heading</string>
@@ -65,7 +75,7 @@
 		<dict>
 			<key>name</key><string>Markup emphasis / links</string>
 			<key>scope</key><string>markup.bold, markup.italic, markup.underline.link, string.other.link</string>
-			<key>settings</key><dict><key>foreground</key><string>#66FF8C</string></dict>
+			<key>settings</key><dict><key>foreground</key><string>#6CB8FF</string></dict>
 		</dict>
 		<dict>
 			<key>name</key><string>Diff</string>
