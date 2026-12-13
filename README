@@ -209,6 +209,8 @@ render time). 1720x720 @ 10 fps H.264, seamless 40 s loop (last frame = first).
     python3 hypr/.config/hypr/scripts/gen-matrix-video.py
     PREVIEW=/tmp/still.png python3 hypr/.config/hypr/scripts/gen-matrix-video.py
 
+kitty sits at background_opacity 0.30 over it, Hyprland blur 4 x 2.
+
 keep the iGPU cool: never leave an `Animation.Infinite` running in a hidden
 quickshell window. Qt drives animations through the visible bar's render loop,
 so one blinking cursor in a closed widget made the bar redraw ~35x/s (iGPU at

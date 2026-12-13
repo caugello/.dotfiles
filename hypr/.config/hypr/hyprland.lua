@@ -136,8 +136,8 @@ hl.config({
 
 		blur = {
 			enabled = true,
-			size = 6,
-			passes = 3,
+			size = 4,    -- light blur: the rain stays readable as streaks behind kitty (0.30)
+			passes = 2,  -- and it is cheaper on the Haswell iGPU than 6 x 3,
 			noise = 0.015,
 			contrast = 1.0,
 			brightness = 0.85,
