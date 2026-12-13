@@ -44,6 +44,10 @@ LINKS=(
   "herdr/.config/herdr/config.toml                   .config/herdr/config.toml"
   "chrome-themes/.config/chrome-themes               .config/chrome-themes"
   "spicetify/.config/spicetify/Themes/Matrix         .config/spicetify/Themes/Matrix"
+  "gtk/.local/share/themes/Matrix                    .local/share/themes/Matrix"
+  "gtk/.local/share/icons/Matrix                     .local/share/icons/Matrix"
+  "gtk/.config/gtk-3.0                               .config/gtk-3.0"
+  "gtk/.config/gtk-4.0                               .config/gtk-4.0"
   "tmux/.tmux.conf                                   .tmux.conf"
   "zsh/.config/zshrc                                 .zshrc"
   "bin/.local/bin/tmux-cwd                           .local/bin/tmux-cwd"
@@ -81,6 +85,18 @@ if [[ -f $CFG ]]; then ok ".config/matrix/config.json (yours, untouched)"
 else do_ ".config/matrix/config.json (from template — set your weather coordinates)"
   run mkdir -p "$(dirname "$CFG")"
   run cp "$REPO/quickshell/.config/quickshell/matrix-bar/config.example.json" "$CFG"
+fi
+
+echo "== desktop settings (gsettings: GTK dialogs read these on Wayland)"
+if command -v gsettings >/dev/null; then
+  for kv in "gtk-theme Matrix" "icon-theme Matrix" "color-scheme prefer-dark" "accent-color green" \
+            "font-name Source Code Pro 10" "document-font-name Source Code Pro 10" \
+            "monospace-font-name Source Code Pro 10"; do
+    key=${kv%% *}; want=${kv#* }
+    have=$(gsettings get org.gnome.desktop.interface "$key" 2>/dev/null | tr -d "'")
+    if [[ $have == "$want" ]]; then ok "$key = $want"
+    else do_ "$key: $have -> $want"; run gsettings set org.gnome.desktop.interface "$key" "$want"; fi
+  done
 fi
 
 echo "== stale links"

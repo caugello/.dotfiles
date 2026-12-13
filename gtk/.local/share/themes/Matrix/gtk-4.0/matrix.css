@@ -1,0 +1,205 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MATRIX — GTK4 + libadwaita HUD layer (pavucontrol, zenity, Adwaita apps).
+   libadwaita ignores GTK themes but honours ~/.config/gtk-4.0/gtk.css, so
+   this file is loaded from there: its colour variables + square HUD shapes.
+   Palette = matrix-bar/Theme.qml.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --accent-color: #00FF41;
+    --accent-bg-color: #00FF41;
+    --accent-fg-color: #020A04;
+    --destructive-color: #FF003C;
+    --destructive-bg-color: #FF003C;
+    --destructive-fg-color: #020A04;
+    --success-color: #00FF41;
+    --success-bg-color: #00B82E;
+    --success-fg-color: #020A04;
+    --warning-color: #FFB000;
+    --warning-bg-color: #FFB000;
+    --warning-fg-color: #020A04;
+    --error-color: #FF003C;
+    --error-bg-color: #FF003C;
+    --error-fg-color: #020A04;
+
+    --window-bg-color: #020A04;
+    --window-fg-color: #66FF8C;
+    --view-bg-color: #020A04;
+    --view-fg-color: #66FF8C;
+    --headerbar-bg-color: #020A04;
+    --headerbar-fg-color: #00FF41;
+    --headerbar-border-color: #003B00;
+    --headerbar-backdrop-color: #020A04;
+    --headerbar-shade-color: #003B00;
+    --headerbar-darker-shade-color: #003B00;
+    --sidebar-bg-color: #041208;
+    --sidebar-fg-color: #00B82E;
+    --sidebar-backdrop-color: #041208;
+    --sidebar-border-color: #003B00;
+    --sidebar-shade-color: #003B00;
+    --secondary-sidebar-bg-color: #041208;
+    --secondary-sidebar-fg-color: #00B82E;
+    --secondary-sidebar-backdrop-color: #041208;
+    --secondary-sidebar-border-color: #003B00;
+    --secondary-sidebar-shade-color: #003B00;
+    --card-bg-color: rgba(0, 255, 65, .04);
+    --card-fg-color: #66FF8C;
+    --card-shade-color: #003B00;
+    --dialog-bg-color: #041208;
+    --dialog-fg-color: #66FF8C;
+    --popover-bg-color: #041208;
+    --popover-fg-color: #66FF8C;
+    --popover-shade-color: rgba(0, 0, 0, .8);
+    --thumbnail-bg-color: #06260D;
+    --thumbnail-fg-color: #66FF8C;
+    --shade-color: rgba(0, 0, 0, .6);
+    --scrollbar-outline-color: transparent;
+    --border-color: #003B00;
+
+    --window-radius: 0;
+    --document-font-family: "Source Code Pro";
+    --monospace-font-family: "Source Code Pro";
+}
+
+/* same names for plain-GTK4 apps / older libadwaita */
+@define-color accent_color #00FF41;
+@define-color accent_bg_color #00FF41;
+@define-color accent_fg_color #020A04;
+@define-color window_bg_color #020A04;
+@define-color window_fg_color #66FF8C;
+@define-color view_bg_color #020A04;
+@define-color view_fg_color #66FF8C;
+@define-color headerbar_bg_color #020A04;
+@define-color headerbar_fg_color #00FF41;
+@define-color popover_bg_color #041208;
+@define-color popover_fg_color #66FF8C;
+@define-color dialog_bg_color #041208;
+@define-color dialog_fg_color #66FF8C;
+@define-color card_bg_color rgba(0, 255, 65, .04);
+@define-color card_fg_color #66FF8C;
+@define-color sidebar_bg_color #041208;
+@define-color sidebar_fg_color #00B82E;
+@define-color theme_bg_color #020A04;
+@define-color theme_fg_color #66FF8C;
+@define-color theme_base_color #020A04;
+@define-color theme_text_color #66FF8C;
+@define-color theme_selected_bg_color #00FF41;
+@define-color theme_selected_fg_color #020A04;
+@define-color borders #003B00;
+
+* {
+    font-family: "Source Code Pro", "Noto Sans Mono CJK JP", monospace;
+    border-radius: 0;
+    outline-color: rgba(0, 255, 65, .5);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+window, window.background, dialog, .dialog-sheet, sheet, window.messagedialog {
+    border-radius: 0;
+}
+/* plain GTK4 (pavucontrol...) doesn't use libadwaita's variables: paint
+   surfaces and text directly. Harmless for libadwaita apps. */
+window, window.background, .background, dialog, notebook > stack, stack {
+    background-color: #020A04;
+    color: #66FF8C;
+}
+window.dialog, window.messagedialog, .dialog-sheet { background-color: #041208; }
+headerbar { background: #020A04; color: #00FF41; }
+notebook > header { background: #020A04; border-color: #003B00; }
+frame > border { border: 1px solid #003B00; }
+window.csd, window.dialog, window.messagedialog {
+    box-shadow: 0 0 0 1px #003B00, 0 8px 24px rgba(0, 0, 0, .8);
+}
+headerbar, .titlebar, .top-bar headerbar {
+    border-bottom: 1px solid #003B00;
+    box-shadow: none;
+}
+headerbar .title, windowtitle .title { color: #00FF41; font-weight: bold; }
+.dim-label, windowtitle .subtitle { color: #008F11; opacity: 1; }
+separator { background: #003B00; }
+
+/* buttons */
+button, menubutton > button, dropdown > button, splitbutton > button, splitbutton > menubutton > button {
+    background: transparent;
+    border: 1px solid #003B00;
+    box-shadow: none;
+    color: #00B82E;
+}
+button:hover { background: #06260D; border-color: #00FF41; color: #00FF41; }
+button:active, button:checked { background: #00FF41; border-color: #00FF41; color: #020A04; }
+button:disabled { color: #003B00; border-color: rgba(0, 59, 0, .6); }
+button.flat, headerbar button.flat, windowcontrols button { border-color: transparent; }
+button.flat:hover, windowcontrols button:hover { border-color: #003B00; background: #06260D; }
+button.suggested-action, button.default, button.pill.suggested-action {
+    background: #00FF41; border-color: #00FF41; color: #020A04; font-weight: bold;
+}
+button.suggested-action:hover { background: #66FF8C; border-color: #66FF8C; }
+button.destructive-action { background: transparent; border-color: #FF003C; color: #FF003C; }
+button.destructive-action:hover { background: #FF003C; color: #020A04; }
+
+/* inputs */
+entry, spinbutton, searchentry, textview, passwordentry, .entry {
+    background: #020A04;
+    border: 1px solid #003B00;
+    box-shadow: none;
+    color: #00FF41;
+    caret-color: #00FF41;
+}
+entry:focus-within, spinbutton:focus-within, searchentry:focus-within, passwordentry:focus-within {
+    border-color: #00FF41;
+    box-shadow: 0 0 4px rgba(0, 255, 65, .45);
+    outline: none;
+}
+selection, text selection, label selection { background: #00FF41; color: #020A04; }
+
+/* lists (file chooser in GTK4, preferences pages) */
+listview, columnview, list, listbox, .boxed-list, .navigation-sidebar {
+    background-color: #020A04;
+    color: #66FF8C;
+}
+.boxed-list, .card, list.boxed-list { border: 1px solid #003B00; box-shadow: none; }
+row:hover, listview > row:hover, columnview > listview > row:hover { background-color: #06260D; }
+row:selected, listview > row:selected, columnview > listview > row:selected, .navigation-sidebar > row:selected {
+    background-color: rgba(0, 255, 65, .14);
+    color: #00FF41;
+}
+columnview > header > button { border: 0; border-bottom: 1px solid #003B00; color: #008F11; font-weight: bold; }
+placessidebar, .sidebar-pane, .navigation-sidebar { background-color: #041208; }
+
+/* menus / popovers / tooltips */
+popover > contents, popover > arrow, popover.menu > contents {
+    background: #041208;
+    border: 1px solid #003B00;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .8);
+    color: #66FF8C;
+}
+popover modelbutton:hover, popover.menu modelbutton:hover, popover row:hover { background: #06260D; color: #00FF41; }
+tooltip, tooltip.background {
+    background: #020A04;
+    border: 1px solid #00FF41;
+    color: #00FF41;
+    box-shadow: 0 0 6px rgba(0, 255, 65, .35);
+}
+
+/* toggles, sliders, progress */
+check, radio { background: #020A04; border: 1px solid #00B82E; box-shadow: none; color: #020A04; }
+check:checked, radio:checked, check:indeterminate { background: #00FF41; border-color: #00FF41; color: #020A04; }
+switch { background: #020A04; border: 1px solid #003B00; color: #008F11; }
+switch:checked { background: rgba(0, 255, 65, .25); border-color: #00FF41; color: #00FF41; }
+switch > slider { background: #00B82E; border: 0; box-shadow: none; }
+switch:checked > slider { background: #00FF41; }
+scale > trough, progressbar > trough, levelbar > trough { background: #003B00; border: 0; min-height: 3px; }
+scale > trough > highlight, progressbar > trough > progress, levelbar > trough > block.filled {
+    background: #00FF41; border: 0; box-shadow: 0 0 4px rgba(0, 255, 65, .6);
+}
+levelbar > trough > block.empty { background: #003B00; }
+scale > trough > slider { background: #00FF41; border: 0; box-shadow: none; min-width: 12px; min-height: 12px; margin: -5px; }
+scrollbar slider { background: #008F11; min-width: 4px; min-height: 4px; border: 0; }
+scrollbar slider:hover, scrollbar slider:active { background: #00FF41; }
+
+/* tabs, banners, links */
+tabbar tab:selected, notebook > header > tabs > tab:checked { color: #00FF41; box-shadow: inset 0 -2px #00FF41; }
+notebook > header > tabs > tab { color: #00B82E; }
+banner > revealer > widget, infobar > revealer > box { background: #06260D; color: #00FF41; }
+link, button.link, *:link { color: #00FF41; }

@@ -25,6 +25,7 @@ the link table lives at the top of the script — add new configs there.
 | zsh            | .zshrc (secrets stay in untracked ~/.zshrc-envs)                  |
 | chrome-themes  | browser UI theme (load unpacked; pages untouched)                 |
 | spicetify      | Spotify theme "Matrix" (same HUD look), see below                 |
+| gtk            | "Matrix" GTK3/GTK4/libadwaita theme + icon theme (dialogs)        |
 | bin            | ~/.local/bin helpers (tmux-cwd)                                   |
 | greetd         | greetd config + matrix-greeter-launch (installed by --system)     |
 | system         | logind power key + plymouth boot splash, installed by --system    |
@@ -125,6 +126,23 @@ phosphor Liked Songs art. selectors stick to spicetify's stable names
     spicetify apply                      # flatpak: start Spotify again afterwards
 
 a Spotify (flatpak) update drops the patch: run `spicetify backup apply`.
+
+## dialogs (gtk)
+
+everything that still pops a toolkit window wears the HUD: file open/save
+(portal), GPG passphrase + keyring prompts, nm-connection-editor, pavucontrol,
+zenity, Qt apps (QT_QPA_PLATFORMTHEME=gtk3) and Hyprland's own dialogs.
+
+    gtk/.local/share/themes/Matrix/gtk-3.0   Adwaita-dark + HUD overrides
+    gtk/.local/share/themes/Matrix/gtk-4.0   matrix.css: libadwaita colour vars + shapes
+    gtk/.config/gtk-4.0/gtk.css              loads matrix.css (libadwaita only reads this)
+    gtk/.local/share/icons/Matrix            outline folders / file types over Adwaita
+                                             (generated: python3 gtk/gen-icons.py)
+    hypr/.config/hypr/hyprtoolkit.conf       hyprland-dialog / guiutils colours
+
+the theme is selected through gsettings (bootstrap.sh sets gtk-theme, icons,
+fonts). never set GTK_THEME: when it is set at all, even empty, libadwaita
+ignores the user stylesheet.
 
 ## boot splash (plymouth)
 

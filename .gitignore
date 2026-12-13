@@ -21,3 +21,7 @@ herdr/.config/herdr/session.json
 herdr/.config/herdr/plugins.json
 .zshrc-envs
 Cached Theme.pak
+
+# GTK writes these at runtime
+gtk/.config/gtk-3.0/bookmarks
+gtk/.config/gtk-4.0/servers

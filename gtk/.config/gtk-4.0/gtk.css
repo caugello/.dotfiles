@@ -1,0 +1,4 @@
+/* libadwaita ignores GTK themes but always loads this file: pull in the
+   Matrix HUD layer. The relative path resolves both from ~/.config/gtk-4.0
+   and from the repo (which mirrors $HOME). */
+@import url("../../.local/share/themes/Matrix/gtk-4.0/matrix.css");

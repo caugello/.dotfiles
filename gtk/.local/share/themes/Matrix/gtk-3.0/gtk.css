@@ -1,0 +1,249 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MATRIX — GTK3 theme. Adwaita-dark underneath, HUD on top: phosphor on
+   near-black, square corners, 1px #003B00 frames, Source Code Pro.
+   Covers the file chooser portal, keyring / GPG prompts, nm-connection-editor,
+   Chrome's dialogs and Qt apps (QT_QPA_PLATFORMTHEME=gtk3).
+   Palette = matrix-bar/Theme.qml.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color m_bg     #020A04;
+@define-color m_panel  #041208;
+@define-color m_dark   #06260D;
+@define-color m_press  #0A3A14;
+@define-color m_border #003B00;
+@define-color m_green  #00FF41;
+@define-color m_mid    #00B82E;
+@define-color m_dim    #008F11;
+@define-color m_light  #66FF8C;
+@define-color m_red    #FF003C;
+
+/* names apps and Qt's gtk3 platform theme read */
+@define-color theme_bg_color @m_bg;
+@define-color theme_fg_color @m_light;
+@define-color theme_base_color @m_bg;
+@define-color theme_text_color @m_light;
+@define-color theme_selected_bg_color @m_green;
+@define-color theme_selected_fg_color @m_bg;
+@define-color insensitive_bg_color @m_bg;
+@define-color insensitive_fg_color @m_dim;
+@define-color insensitive_base_color @m_bg;
+@define-color theme_unfocused_bg_color @m_bg;
+@define-color theme_unfocused_fg_color @m_mid;
+@define-color theme_unfocused_base_color @m_bg;
+@define-color theme_unfocused_text_color @m_mid;
+@define-color theme_unfocused_selected_bg_color @m_dim;
+@define-color theme_unfocused_selected_fg_color @m_bg;
+@define-color borders @m_border;
+@define-color unfocused_borders @m_border;
+@define-color warning_color #FFB000;
+@define-color error_color @m_red;
+@define-color success_color @m_green;
+
+* {
+    font-family: "Source Code Pro", "Noto Sans Mono CJK JP", monospace;
+    outline-color: alpha(@m_green, .5);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+/* square corners everywhere. Adwaita lives in this same stylesheet, so its
+   class-based radius rules (.linked > button:first-child ...) would beat a
+   plain "*"; the :not(#id) bumps this to id specificity. */
+*:not(#__matrix) {
+    border-radius: 0;
+    -gtk-outline-radius: 0;
+}
+
+/* ── surfaces ───────────────────────────────────────────────────────────── */
+window, .background, dialog, messagedialog, filechooser, assistant {
+    background-color: @m_bg;
+    color: @m_light;
+}
+window.csd, window.csd decoration, decoration, dialog decoration {
+    border-radius: 0;
+    box-shadow: 0 0 0 1px @m_border, 0 8px 24px alpha(black, .8);
+}
+headerbar, .titlebar, messagedialog .titlebar {
+    background: @m_bg;
+    border: 0;
+    border-bottom: 1px solid @m_border;
+    box-shadow: none;
+    color: @m_green;
+    border-radius: 0;
+}
+headerbar .title, .titlebar .title {
+    color: @m_green;
+    font-weight: bold;
+}
+headerbar .subtitle, .dim-label, label.dim-label { color: @m_dim; opacity: 1; }
+headerbar:backdrop, .titlebar:backdrop { background: @m_bg; color: @m_dim; }
+separator { background: @m_border; min-width: 1px; min-height: 1px; }
+frame > border, .frame, scrolledwindow.frame { border: 1px solid @m_border; box-shadow: none; }
+
+/* ── buttons ────────────────────────────────────────────────────────────── */
+button, combobox button, button.combo, spinbutton button, headerbar button,
+filechooser .path-bar button, .linked > button {
+    background: transparent;
+    background-image: none;
+    border: 1px solid @m_border;
+    box-shadow: none;
+    color: @m_mid;
+}
+button:hover, headerbar button:hover {
+    background: @m_dark;
+    border-color: @m_green;
+    color: @m_green;
+}
+button:active, button:checked, headerbar button:checked, .path-bar button:checked {
+    background: @m_green;
+    border-color: @m_green;
+    color: @m_bg;
+}
+button:disabled { color: @m_border; border-color: alpha(@m_border, .6); background: transparent; }
+button.flat, button.image-button.flat, headerbar button.titlebutton { border-color: transparent; }
+button.flat:hover, headerbar button.titlebutton:hover { border-color: @m_border; }
+button.suggested-action, button.default {
+    background: @m_green;
+    border-color: @m_green;
+    color: @m_bg;
+    font-weight: bold;
+}
+button.suggested-action:hover, button.default:hover { background: @m_light; border-color: @m_light; }
+button.suggested-action:disabled { background: @m_border; color: @m_dim; border-color: @m_border; }
+button.destructive-action { border-color: @m_red; color: @m_red; background: transparent; }
+button.destructive-action:hover { background: @m_red; color: @m_bg; }
+button:focus { box-shadow: inset 0 0 0 1px alpha(@m_green, .6); }
+
+/* ── text inputs ────────────────────────────────────────────────────────── */
+entry, spinbutton:not(.vertical), searchentry, textview, textview text {
+    background: @m_bg;
+    background-image: none;
+    border: 1px solid @m_border;
+    box-shadow: none;
+    color: @m_green;
+    caret-color: @m_green;
+}
+entry:focus, spinbutton:focus, searchentry:focus {
+    border-color: @m_green;
+    box-shadow: 0 0 4px alpha(@m_green, .45);
+}
+entry image, searchentry image { color: @m_dim; }
+entry progress { border-bottom: 2px solid @m_green; background: none; }
+selection, *:selected, entry selection, textview text selection, label selection {
+    background: @m_green;
+    color: @m_bg;
+}
+
+/* ── lists, trees, sidebars (file chooser) ──────────────────────────────── */
+.view, treeview.view, iconview, list, listbox, row {
+    background-color: @m_bg;
+    color: @m_light;
+}
+list row:hover, listbox row:hover, treeview.view:hover { background-color: @m_dark; }
+row:selected, list row:selected, treeview.view:selected, iconview:selected,
+.view:selected, flowbox flowboxchild:selected {
+    background-color: alpha(@m_green, .14);
+    color: @m_green;
+}
+treeview.view:selected:focus, row:selected:focus { background-color: alpha(@m_green, .22); }
+treeview.view header button, treeview header button {
+    background: @m_bg;
+    border: 0;
+    border-bottom: 1px solid @m_border;
+    border-right: 1px solid alpha(@m_border, .5);
+    color: @m_dim;
+    font-weight: bold;
+}
+treeview.view header button:hover { color: @m_green; background: @m_dark; }
+treeview.view.separator, treeview.view:drop(active) { color: @m_border; }
+
+placessidebar, .sidebar, stacksidebar, stacksidebar list, placessidebar list {
+    background-color: @m_panel;
+    border-right: 1px solid @m_border;
+}
+placessidebar row, .sidebar row { color: @m_mid; border-left: 2px solid transparent; }
+placessidebar row:hover { background: @m_dark; color: @m_green; }
+placessidebar row:selected, .sidebar row:selected {
+    background: alpha(@m_green, .10);
+    border-left-color: @m_green;
+    color: @m_green;
+}
+placessidebar row image { color: inherit; }
+
+/* ── menus, popovers, tooltips ──────────────────────────────────────────── */
+menu, .menu, .context-menu, popover, popover.background, combobox window menu {
+    background: @m_panel;
+    border: 1px solid @m_border;
+    box-shadow: 0 8px 24px alpha(black, .8);
+    color: @m_light;
+    padding: 4px;
+}
+menuitem, modelbutton { color: @m_light; }
+menuitem:hover, modelbutton:hover, popover modelbutton.flat:hover {
+    background: @m_dark;
+    color: @m_green;
+}
+menuitem:disabled, modelbutton:disabled { color: @m_dim; }
+tooltip, tooltip.background {
+    background: @m_bg;
+    border: 1px solid @m_green;
+    color: @m_green;
+    box-shadow: 0 0 6px alpha(@m_green, .35);
+}
+tooltip * { color: @m_green; }
+
+/* ── toggles, sliders, progress ─────────────────────────────────────────── */
+check, radio {
+    background: @m_bg;
+    background-image: none;
+    border: 1px solid @m_mid;
+    box-shadow: none;
+    color: @m_bg;
+}
+check:hover, radio:hover { border-color: @m_green; }
+check:checked, radio:checked, check:indeterminate {
+    background: @m_green;
+    border-color: @m_green;
+    color: @m_bg;
+}
+switch {
+    background: @m_bg;
+    border: 1px solid @m_border;
+    color: @m_dim;
+}
+switch:checked { background: alpha(@m_green, .25); border-color: @m_green; color: @m_green; }
+switch slider { background: @m_mid; border: 0; box-shadow: none; min-width: 20px; min-height: 20px; }
+switch:checked slider { background: @m_green; }
+
+scale trough, progressbar trough, levelbar trough {
+    background: @m_border;
+    border: 0;
+    min-height: 3px;
+    min-width: 3px;
+}
+scale highlight, progressbar progress, levelbar block.filled {
+    background: @m_green;
+    border: 0;
+    box-shadow: 0 0 4px alpha(@m_green, .6);
+}
+scale slider {
+    background: @m_green;
+    border: 0;
+    box-shadow: none;
+    min-width: 10px;
+    min-height: 10px;
+}
+
+scrollbar { background: transparent; border: 0; }
+scrollbar slider { background: @m_dim; border: 0; min-width: 4px; min-height: 4px; }
+scrollbar slider:hover, scrollbar slider:active { background: @m_green; }
+
+/* ── tabs, infobars, links ──────────────────────────────────────────────── */
+notebook, notebook > header { background: @m_bg; border-color: @m_border; }
+notebook > header tab { color: @m_mid; border: 0; }
+notebook > header tab:checked { color: @m_green; box-shadow: inset 0 -2px @m_green; }
+infobar, infobar.info, infobar.question { background: @m_dark; color: @m_green; border-bottom: 1px solid @m_border; }
+infobar.error { background: alpha(@m_red, .15); color: @m_red; }
+*:link, button.link > label { color: @m_green; }
+*:link:visited { color: @m_mid; }
+spinner { color: @m_green; }

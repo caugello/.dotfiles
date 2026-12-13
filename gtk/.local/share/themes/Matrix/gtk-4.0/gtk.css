@@ -1,0 +1,5 @@
+/* MATRIX — GTK4 theme entry (picked when GTK_THEME / gtk-theme = Matrix).
+   GTK's own dark theme underneath; the HUD layer is matrix.css, which
+   ~/.config/gtk-4.0/gtk.css also loads so libadwaita apps get it too. */
+@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+@import url("matrix.css");

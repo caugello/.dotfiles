@@ -53,7 +53,8 @@ end)
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
-hl.env("GTK_THEME", "Adwaita:dark")
+-- no GTK_THEME: when set (even empty) libadwaita ignores ~/.config/gtk-4.0/gtk.css.
+-- The Matrix GTK theme comes from gsettings (gtk-theme = Matrix, set by bootstrap.sh).
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 
 -----------------------
