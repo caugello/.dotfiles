@@ -10,6 +10,7 @@ PanelWindow {
     id: pop
     required property string panel
     property int cardWidth: 320
+    property bool grabKeys: false       // opened from a keybind and typed into → take the keyboard
     default property alias content: col.data
     readonly property bool shown: Ui.openPanel === panel
 
@@ -18,7 +19,8 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "matrix-bar-popover"
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: !shown ? WlrKeyboardFocus.None
+                               : grabKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; left: true }
     margins {

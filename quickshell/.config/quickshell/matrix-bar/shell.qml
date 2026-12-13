@@ -4,6 +4,7 @@
 //  Run with: quickshell -d --config matrix-bar
 //  IPC:      qs -c matrix-bar ipc call matrix-bar toggle <panel>
 //              panels: window clock media system volume bluetooth network battery power notifs
+//            qs -c matrix-bar ipc call matrix-bar clipboard            (SUPER+C)
 //            qs -c matrix-bar ipc call matrix-bar glitch | dnd | caffeine
 //            qs -c matrix-bar ipc call matrix-bar brightness 5%+   (shows the OSD)
 //  Private settings: ~/.config/matrix/config.json (see config.example.json)
@@ -32,6 +33,11 @@ ShellRoot {
         function dnd(): void { Notifs.dnd = !Notifs.dnd }
         function caffeine(): void { Ui.caffeine = !Ui.caffeine }
         function brightness(step: string): void { Ui.brightnessStep(step) }
+        // centred on the focused screen (keyboard-driven popover)
+        function clipboard(): void {
+            const scr = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            Ui.toggle("clipboard", scr, scr.width / 2)
+        }
     }
 
     // smart power: drop to Saver below 20% on battery, restore when plugged in
@@ -73,4 +79,5 @@ ShellRoot {
     SessionPanel {}
     NotifPanel {}
     TrayMenu {}
+    ClipboardPanel {}
 }

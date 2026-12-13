@@ -54,7 +54,11 @@ Item {
         down:  "M12 5v14M6 13l6 6 6-6",
         link:  "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
         dnd:   "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4M3 3l18 18",
-        scan:  "M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M8 12h8"
+        scan:  "M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M8 12h8",
+        trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        folder:"M3 6h6l2 2h10v11H3z",
+        image: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M14.5 9a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0",
+        clip:  "M9 4h6v3H9zM7 5H5v16h14V5h-2"
     })
 
     Shape {

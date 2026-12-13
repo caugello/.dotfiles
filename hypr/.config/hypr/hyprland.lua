@@ -312,7 +312,7 @@ hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matri
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matrix-launcher toggle"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 -- widgets (noctalia removed; equivalents below)
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("bash -c 'cliphist list | wofi --dmenu | cliphist decode | wl-copy'"))  -- clipboard history
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar clipboard"))  -- clipboard history (matrix-bar)
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("wofi --show run"))   -- emoji picker gone; run prompt instead
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("wofi --show run"))   -- control center gone; run prompt instead
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar toggle power"))   -- session menu (matrix-bar)
