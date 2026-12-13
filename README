@@ -158,6 +158,9 @@ at user level, no /etc changes:
                                          opens nvim in kitty. bootstrap.sh makes it
                                          the default for 36 text/code types
 
+kitty (kitty/.config/kitty/kitty.conf) runs Fira Code; Nerd Font icons come
+from kitty's built-in symbols, katakana from Noto Sans Mono CJK JP.
+
 ## dialogs (gtk)
 
 everything that still pops a toolkit window wears the HUD: file open/save
