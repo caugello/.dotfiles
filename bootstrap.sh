@@ -37,6 +37,7 @@ LINKS=(
   "hypr/.config/hypr/scripts                         .config/hypr/scripts"
   "quickshell/.config/quickshell/matrix-bar          .config/quickshell/matrix-bar"
   "quickshell/.config/quickshell/matrix-launcher     .config/quickshell/matrix-launcher"
+  "quickshell/.config/quickshell/matrix-agent        .config/quickshell/matrix-agent"
   "quickshell/.config/quickshell/matrix-lock         .config/quickshell/matrix-lock"
   "quickshell/.config/quickshell/matrix-greeter      .config/quickshell/matrix-greeter"
   "kitty/.config/kitty                               .config/kitty"
@@ -132,6 +133,7 @@ fonts="$(fc-list : family 2>/dev/null)"   # captured: `fc-list | grep -q` trips 
 [[ $fonts == *"Source Code Pro"* ]]  || missing+=("font:Source Code Pro (adobe-source-code-pro-fonts)")
 [[ $fonts == *"Noto Sans CJK JP"* ]] || missing+=("font:Noto Sans CJK JP (google-noto-sans-cjk-fonts)")
 command -v yazi >/dev/null           || missing+=("yazi (run yazi/install.sh: official release, no root)")
+[[ -x $HOME/.local/share/agent/venv/bin/python ]] || missing+=("agentd venv (run quickshell/.config/quickshell/matrix-agent/agentd/install.sh)")
 if (( ${#missing[@]} )); then skip "missing: ${missing[*]}"; else ok "all tools and fonts present"; fi
 
 if (( SYSTEM )); then

@@ -45,6 +45,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("quickshell -d --config matrix-bar")
 	-- launcher: matrix-launcher (quickshell) — resident, toggled via IPC on SUPER+D
 	hl.exec_cmd("quickshell -d --config matrix-launcher")
+	-- agent: matrix-agent (quickshell) — the OS agent's face; resident, toggled on SUPER+A
+	hl.exec_cmd("quickshell -d --config matrix-agent")
 	-- clipboard history daemon (read by matrix-bar's clipboard widget, SUPER+C)
 	hl.exec_cmd("bash -c 'wl-paste --watch cliphist store' 2>/dev/null")
 	-- notifications: matrix-bar is the daemon (bell + toasts).
@@ -286,6 +288,8 @@ hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 -- presses open/close the same resident instance instead of spawning new ones.
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matrix-launcher toggle"))
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matrix-launcher toggle"))
+-- OS agent (matrix-agent): local commands now, the model later
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs -c matrix-agent ipc call matrix-agent toggle"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 -- widgets
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar clipboard"))  -- clipboard history (matrix-bar)
@@ -461,6 +465,21 @@ hl.window_rule({
 	pin = true,
 	center = true,
 	size = "640 440",
+	decorate = false,
+	no_blur = true,
+	stay_focused = true,
+	no_initial_focus = false,
+})
+
+-- matrix-agent: same treatment as the launcher (size comes from the window)
+hl.window_rule({
+	name = "matrix-agent",
+	match = { class = "org.quickshell", title = "matrix-agent" },
+
+	float = true,
+	opaque = true, -- no inactive_opacity: it opens from IPC, often without focus
+	pin = true,
+	center = true,
 	decorate = false,
 	no_blur = true,
 	stay_focused = true,

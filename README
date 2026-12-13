@@ -90,6 +90,43 @@ killed, output is capped, and the list keeps the old results until new land.
     qs -c matrix-launcher ipc call matrix-launcher search <text>   # open prefilled
     qs -c matrix-launcher ipc call matrix-launcher find <text>     # same, files mode
 
+### matrix-agent  (the OS agent)
+
+SUPER+A. a braille bust over digital rain, and a conversation. fixed questions
+are answered locally and instantly, no model:
+
+    status · fan (who is heating the cpu) · lock · play / pause / next /
+    previous / what's playing · volume <n> / louder / quieter / mute ·
+    kill <pid> · help
+
+anything else goes to agentd (agentd/agentd.py), which the window spawns and
+keeps alive: PydanticAI -> LiteLLM ($LITELLM_BASE_URL / $LITELLM_API_KEY from
+the session; model $AGENT_MODEL, default qwen4-35b-uncensored) with the
+desktop's tools as an MCP server (agentd/matrix_mcp.py, 17 tools):
+  read      status · windows · now playing · network + bluetooth · find files ·
+            disk space · recent journal errors · clock (time, week, weather)
+  direct    volume · media · open app · brightness · power profile · dnd/caffeine
+  gated     lock · kill · close window
+tool choice is checked by agentd/evals/tool_choice.py (rerun after changes).
+a tool turn takes ~1-10 s; the lenses glint while he thinks, esc cancels.
+
+safety is code, not prompt: anything not read-only or reversible shows the
+exact call (rendered by agentd from the validated arguments) and runs only on
+⏎ / ALLOW, esc or closing the window denies; session processes (Hyprland,
+quickshell, pipewire, kitty...) are refused in the tool itself; the tools get
+no secrets; outside text (titles, command lines) is marked untrusted. every
+turn is logged to ~/.local/state/agent/turns.jsonl.
+
+the face: scripts/gen-smith.py turns a reference photo (yours, kept out of the
+repo) into smith.json: dithered braille frames for the base, 3 jaw positions
+and a lens glint. he talks at ~15 chars/s and assembles out of the rain on
+open. timers run only while the window is open (0 cpu hidden).
+
+    agentd/install.sh                    # venv in ~/.local/share/agent from requirements.lock
+    qs -c matrix-agent ipc call matrix-agent ask <text>   # open and ask
+
+decisions and phases: docs/agent/adr.md.
+
 ### matrix-lock
 
 code rain, clock, PAM via /etc/pam.d/hyprlock, password echoed as katakana.
