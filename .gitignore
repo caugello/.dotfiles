@@ -15,6 +15,10 @@ hypr/.config/hypr/wallpapers/
 nvim/.config/nvim/plugin/packer_compiled.lua
 herdr/.config/herdr/plugins/
 
+# python bytecode
+__pycache__/
+*.pyc
+
 # runtime state / sockets
 *.sock
 herdr/.config/herdr/session.json
