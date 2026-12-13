@@ -41,7 +41,7 @@ local function footer()
 		parts[#parts + 1] = string.format("%d/%d plugins", s.loaded, s.count)
 		parts[#parts + 1] = string.format("%.0f ms", s.startuptime)
 	end
-	parts[#parts + 1] = os.date("%a %d %b %H:%M")
+	parts[#parts + 1] = tostring(os.date("%a %d %b %H:%M"))
 	return table.concat(parts, "  ·  ")
 end
 

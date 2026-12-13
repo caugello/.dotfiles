@@ -217,6 +217,12 @@ for name, col in pairs(diag) do
 	hl("DiagnosticSign" .. name, { fg = col })
 	hl("DiagnosticFloating" .. name, { fg = col })
 end
+-- hints / info stay quiet (linters' style nits); errors and warnings stay loud
+hl("DiagnosticUnderlineHint",   { sp = c.gutter, underdotted = true })
+hl("DiagnosticUnderlineInfo",   { sp = c.dim, underdashed = true })
+hl("DiagnosticSignHint",        { fg = c.gutter })
+hl("DiagnosticVirtualTextHint", { fg = c.gutter, italic = true })
+hl("DiagnosticErrorLine",       { bg = "#1C0509" })
 hl("DiagnosticUnnecessary", { fg = c.gutter })
 hl("DiagnosticDeprecated",  { strikethrough = true })
 

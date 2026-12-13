@@ -13,6 +13,10 @@ return {
 			python = { "pylint" },
 		}
 
+		-- pylint: keep real warnings, drop the "missing docstring" conventions
+		local pylint = lint.linters.pylint
+		pylint.args = vim.list_extend({ "--disable=C0114,C0115,C0116" }, pylint.args or {})
+
 		local lint_augroup = vim.api.nvim_create_augroup("lint", { clear = true })
 
 		vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {

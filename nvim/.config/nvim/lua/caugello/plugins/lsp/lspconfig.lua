@@ -4,7 +4,6 @@ return {
 	dependencies = {
 		"hrsh7th/cmp-nvim-lsp",
 		{ "antosha417/nvim-lsp-file-operations", config = true },
-		{ "folke/neodev.nvim", opts = {} },
 	},
 	config = function()
 		-- import mason_lspconfig plugin
@@ -15,7 +14,9 @@ return {
 
 		-- used to enable autocompletion (assign to every lsp server config)
 		local capabilities = cmp_nvim_lsp.default_capabilities()
-		vim.lsp.config("luals", {
+		-- the server is "lua_ls" (this was registered as "luals", so the settings
+		-- never applied and every `vim.` was an undefined global)
+		vim.lsp.config("lua_ls", {
 			capabilities = capabilities,
 			settings = {
 				Lua = {
@@ -91,7 +92,7 @@ return {
 					[vim.diagnostic.severity.INFO] = " ",
 				},
 				linehl = {
-					[vim.diagnostic.severity.ERROR] = "errorMsg",
+					[vim.diagnostic.severity.ERROR] = "DiagnosticErrorLine", -- faint red tint, keeps syntax colours
 				},
 				numhl = {
 					[vim.diagnostic.severity.WARN] = "warningMsg",
