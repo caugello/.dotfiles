@@ -60,6 +60,8 @@ hl.on("hyprland.start", function()
 	-- clipboard history daemon (replaces noctalia clipboard widget)
 	hl.exec_cmd("bash -c 'wl-paste --watch cliphist store' 2>/dev/null")
 	-- notifications: matrix-bar is the daemon (bell + toasts).
+	-- idle: warn 9:30 → lock 10:00 → screens off 11:00 (times in hypridle.conf)
+	hl.exec_cmd("hypridle")
 end)
 
 -------------------------------
@@ -242,6 +244,8 @@ hl.config({
 		disable_hyprland_logo = true, -- If true disables the random hyprland logo / anime girl background. :(
 		disable_splash_rendering = true,
 		background_color = 0xff151515,
+		-- lets a fresh locker take over if matrix-lock ever dies while locked
+		allow_session_lock_restore = true,
 	},
 })
 
@@ -322,7 +326,10 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + O", hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Session
-hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("hyprlock")) -- lock screen
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("~/.config/quickshell/matrix-lock/lock.sh")) -- lock screen (falls back to hyprlock)
+-- power key: open the session widget (power off needs a 2nd click) instead of
+-- logind's instant poweroff. Needs HandlePowerKey=ignore in logind; long press still powers off.
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar toggle power"))
 hl.bind(
 	mainMod .. " + SHIFT + Escape",
 	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'")

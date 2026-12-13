@@ -56,7 +56,7 @@ Popover {
     RowLayout {
         spacing: 8
         Layout.fillWidth: true
-        HudButton { icon: "lock"; onClicked: panel.act("lock", "hyprlock", false) }
+        HudButton { icon: "lock"; onClicked: panel.act("lock", "~/.config/quickshell/matrix-lock/lock.sh", false) }
         HudButton { icon: "moon"; onClicked: panel.act("suspend", "systemctl suspend", false) }
         HudButton { label: "EXIT"; onClicked: panel.act("exit", "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'", true); active: panel.armed === "exit" }
         HudButton { label: panel.armed === "reboot" ? "SURE?" : "REBOOT"; active: panel.armed === "reboot"; onClicked: panel.act("reboot", "systemctl reboot", true) }
