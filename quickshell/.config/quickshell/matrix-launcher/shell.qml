@@ -3,14 +3,14 @@
 //  HUD card (same look as matrix-bar's widgets): search + app list + file
 //  search (fzf/ripgrep). Phosphor palette, corner brackets, mono font.
 //
-//  App list is cached as plain JS objects (rebuilt when DesktopEntries change)
-//  so search/filtering never touches QObjects on the keystroke path.
-//  File search: file index built with rg --files (cached); queries are fuzzy
-//  scored in JS with an fzf fallback for hard queries; content search runs
-//  ripgrep on demand (debounced) and shows path:line: match snippets.
+//  Apps: cached desktop entries ranked in JS, frequently launched first
+//  (history in ~/.local/state/matrix-launcher/usage.json).
+//  Files: fzf over an index from scripts/index-files.sh (refreshed on open),
+//  ripgrep for contents; both async and capped, see "keystroke path" below.
 //
 //  Run standalone:  quickshell -d --config matrix-launcher
-//  Toggle via IPC:  qs ipc call matrix-launcher toggle
+//  Toggle via IPC:  qs -c matrix-launcher ipc call matrix-launcher toggle
+//                   ... search <text>  /  find <text>   (open prefilled; find = files)
 // ═══════════════════════════════════════════════════════════════════════════
 
 import QtQuick
@@ -51,7 +51,21 @@ ShellRoot {
     property int selIndex: 0
     property string mode: "apps"   // "apps" | "files"
 
-    onOpenChanged: if (!open) { query = ""; searchField.text = ""; selIndex = 0; contentResults = []; contentDone = false; contentSearching = false; fzfResults = []; fzfDone = false }
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string indexFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/matrix-launcher/files.txt"
+    readonly property string stateDir: root.home + "/.local/state/matrix-launcher"
+
+    onOpenChanged: {
+        if (open) {
+            root.reindex()                       // ~40 ms, async; results stay usable meanwhile
+            root.appResults = root.rankApps("")  // usage order may have changed
+        } else {
+            searchField.text = ""
+            root.selIndex = 0
+            root.launchPending = false
+            nameSearch.cancel(); contentSearch.cancel()
+        }
+    }
 
     // ── IPC: toggle / open / close from a keybind or the bar ──────────────
     IpcHandler {
@@ -61,15 +75,26 @@ ShellRoot {
         function show(): void   { root.open = true }
         function hide(): void   { root.open = false }
         function isOpen(): bool { return root.open }
+        // open prefilled: `search <text>` in the current mode, `find <text>` in files
+        function search(text: string): void { root.open = true; searchField.text = text }
+        function find(text: string): void { root.mode = "files"; search(text) }
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    //  APP CACHE — plain JS objects, rebuilt (debounced) whenever the
-    //  DesktopEntries model changes. Searching/filtering then runs over
-    //  cheap JS data instead of QObjects → no lag while typing.
+    //  The keystroke path does no heavy work on the UI thread:
+    //   • apps:  ~50 cached entries, scored in JS (µs)
+    //   • files: fzf over a prebuilt index and ripgrep for contents, both
+    //            async, newest query wins, old processes are killed, output
+    //            capped. The list keeps showing the previous results until
+    //            the new ones land, so it never flashes empty.
+    //   • rows go through a ScriptModel keyed by id/path: rows that survive
+    //     a keystroke keep their delegate (icon + effect) instead of being
+    //     rebuilt.
     // ══════════════════════════════════════════════════════════════════════
-    property var appCache: []          // [{id,name,generic,keywords,icon,iconUrl,command,workingDirectory}]
-    property bool cacheReady: false
+
+    // ── apps ──────────────────────────────────────────────────────────────
+    property var appCache: []          // [{key,id,name,generic,keywords,iconUrl,command,workingDirectory}]
+    property var appResults: []
 
     function rebuildCache() {
         const out = []
@@ -78,290 +103,227 @@ ShellRoot {
             const e = entries[i]
             if (!e || e.noDisplay) continue
             let iconUrl = ""
-            if (e.icon) {
-                // theme icon → resolvable image:// URL; absolute path → use as-is
-                iconUrl = Quickshell.iconPath(e.icon, true) ||
-                          (e.icon.startsWith("/") ? e.icon : "")
-            }
+            if (e.icon) iconUrl = Quickshell.iconPath(e.icon, true) || (e.icon.startsWith("/") ? e.icon : "")
+            const name = e.name ?? ""
+            const generic = e.genericName ?? ""
+            const keywords = e.keywords ?? []
             out.push({
-                id:               e.id ?? "",
-                name:             e.name ?? "",
-                generic:          e.genericName ?? "",
-                keywords:         e.keywords ?? [],
-                icon:             e.icon ?? "",
-                iconUrl:          iconUrl,
-                command:          e.command ?? [],
-                workingDirectory: e.workingDirectory ?? ""
+                key: "a:" + (e.id ?? name),
+                id: e.id ?? "", name: name, generic: generic, iconUrl: iconUrl,
+                command: e.command ?? [], workingDirectory: e.workingDirectory ?? "",
+                // pre-lowered once, not per keystroke
+                lname: name.toLowerCase(), lgeneric: generic.toLowerCase(), lid: (e.id ?? "").toLowerCase(),
+                lkeywords: keywords.map(k => (k ?? "").toLowerCase()),
+                initials: name.split(/[\s\-_.]+/).filter(w => w).map(w => w[0].toLowerCase()).join("")
             })
         }
         root.appCache = out
-        root.cacheReady = true
+        root.appResults = root.rankApps(root.mode === "apps" ? root.query : "")
     }
 
-    Timer {
-        id: cacheTimer
-        interval: 250          // debounce: entries load one-by-one on cold start
-        onTriggered: root.rebuildCache()
-    }
-
+    Timer { id: cacheTimer; interval: 250; onTriggered: root.rebuildCache() }   // entries arrive one by one
     Connections {
         target: DesktopEntries.applications
         function onValuesChanged() { cacheTimer.restart() }
     }
 
-    Component.onCompleted: { root.rebuildCache(); root.refreshFileIndex() }
+    // launch history → frequently used apps float up (empty query = most used first)
+    property var usage: ({})           // id → { n, t }
+    FileView {
+        id: usageFile
+        path: root.stateDir + "/usage.json"
+        printErrors: false
+        onLoaded: { try { root.usage = JSON.parse(text()) || {} } catch (e) { root.usage = {} } }
+    }
+    function usageBoost(id) {
+        const u = root.usage[id]
+        if (!u) return 0
+        const days = (Date.now() - u.t) / 86400000
+        return Math.min(25, 8 * Math.log2(1 + u.n) / (1 + days / 14))   // < gap between match tiers
+    }
+    function recordLaunch(id) {
+        const u = Object.assign({}, root.usage)
+        u[id] = { n: (u[id]?.n ?? 0) + 1, t: Date.now() }
+        root.usage = u
+        usageFile.setText(JSON.stringify(u))
+    }
 
-    // ── search over the cache (pure JS, instant) ──────────────────────────
-    // Scoring: name-prefix > name-contains > generic > keyword > id.
-    // Results sorted by score, capped for UI sanity.
-    property var filteredApps: {
-        const q = root.query.trim().toLowerCase()
+    // name prefix > name word / initials > description word > name contains
+    //   > description contains > id > keyword word > keyword contains
+    function rankApps(query) {
+        const q = query.trim().toLowerCase()
         const src = root.appCache
-        if (!q) return src.slice(0, 200)
-
         const scored = []
         for (let i = 0; i < src.length; i++) {
             const a = src[i]
-            const name = a.name.toLowerCase()
-            let score = 0
-            if (name.startsWith(q))       score = 100
-            else if (name.includes(q))    score = 70
-            else if (a.generic.toLowerCase().includes(q)) score = 50
-            else if (a.id.toLowerCase().includes(q))      score = 30
-            else {
-                for (let k = 0; k < a.keywords.length; k++) {
-                    if ((a.keywords[k] ?? "").toLowerCase().includes(q)) { score = 20; break }
-                }
-            }
-            if (score > 0) scored.push({ app: a, score: score })
+            let s = 0
+            if (!q) s = 1
+            else if (a.lname.startsWith(q)) s = 200
+            else if (a.lname.includes(" " + q) || a.initials.startsWith(q)) s = 160
+            else if (a.lgeneric.startsWith(q) || a.lgeneric.includes(" " + q)) s = 135
+            else if (a.lname.includes(q)) s = 120
+            else if (a.lgeneric.includes(q)) s = 80
+            else if (a.lid.includes(q)) s = 50
+            else if (a.lkeywords.some(k => k.startsWith(q))) s = 40
+            else if (a.lkeywords.some(k => k.includes(q))) s = 30
+            if (s > 0) scored.push({ a: a, s: s + root.usageBoost(a.id) })
         }
-        scored.sort((x, y) => y.score - x.score)
-        const out = []
-        for (let i = 0; i < Math.min(scored.length, 200); i++) out.push(scored[i].app)
-        return out
+        scored.sort((x, y) => y.s - x.s || x.a.lname.localeCompare(y.a.lname))
+        return scored.map(x => x.a)
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  FILE SEARCH — ripgrep-powered, fzf-style scoring
-    //
-    //   • file index: `rg --files --follow ~` (respects .gitignore, ~29k
-    //     entries, <100 ms) cached as a plain JS array; refreshed when the
-    //     launcher opens and on a long timer.
-    //   • filename search: fuzzy scoring in JS (subsequence match with
-    //     bonuses for filename/basename matches and short paths); falls
-    //     back to `fzf --filter` for queries JS can't score.
-    //   • content search: `rg --fixed-strings --line-number` on the whole
-    //     home dir, debounced; results show path:line with the match.
-    // ══════════════════════════════════════════════════════════════════════
-    property var fileList: []          // ["/abs/path", ...]
+    // ── files ─────────────────────────────────────────────────────────────
+    property int fileCount: 0
     property bool fileIndexReady: false
-    property var contentResults: []    // [{file, line, text}]
-    property bool contentSearching: false
-    property bool contentDone: false
+    property bool launchPending: false   // ↵ pressed before the newest results landed
 
     Process {
-        id: fileIndexProc
-        command: ["rg", "--files", "--follow", "/home/caugello"]
-        stdout: StdioCollector { id: fileIndexCollector }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 || exitCode === null) {
-                const txt = fileIndexCollector.text ?? ""
-                if (txt.length > 0) {
-                    root.fileList = txt.split("\n").filter(l => l.length > 0)
-                    root.fileIndexReady = true
-                }
+        id: indexProc
+        command: [Quickshell.shellDir + "/scripts/index-files.sh"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const n = parseInt(text)
+                if (n > 0) { root.fileCount = n; root.fileIndexReady = true }
             }
         }
     }
+    function reindex() { if (!indexProc.running) indexProc.running = true }
 
-    Process {
-        id: contentProc
-        stdout: StdioCollector { id: contentCollector }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 || exitCode === null) {
-                const txt = contentCollector.text ?? ""
-                const out = []
-                const lines = txt.split("\n")
-                for (let i = 0; i < lines.length; i++) {
-                    const l = lines[i]
-                    if (!l) continue
-                    // format: path:line:text
-                    const c1 = l.indexOf(":")
-                    const c2 = l.indexOf(":", c1 + 1)
-                    if (c1 < 0 || c2 < 0) continue
-                    out.push({ file: l.slice(0, c1), line: l.slice(c1 + 1, c2), text: l.slice(c2 + 1) })
-                }
-                root.contentResults = out.slice(0, 150)
-            } else {
-                root.contentResults = []
+    // An async search: run(argv) supersedes whatever is in flight (killed, its
+    // output dropped); output is capped at `limit` lines, then the process is
+    // stopped. `results` only changes when a run completes.
+    component Search: Process {
+        id: s
+        property int limit: 60
+        property var results: []
+        property bool busy: false
+        property var _next: null
+        property int _gen: 0
+        property int _runGen: -1
+        property var _buf: []
+        signal landed()
+
+        function run(argv) {
+            _gen++; _next = argv; busy = true
+            if (running) running = false        // onExited starts _next
+            else _start()
+        }
+        function cancel() {
+            _gen++; _next = null; busy = false; results = []
+            if (running) running = false
+        }
+        function _start() {
+            _buf = []; _runGen = _gen
+            command = _next; _next = null
+            running = true
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                if (s._runGen !== s._gen || s._buf.length >= s.limit) return
+                s._buf.push(line)
+                if (s._buf.length >= s.limit) s.running = false
             }
-            root.contentSearching = false
-            root.contentDone = true
+        }
+        onExited: {
+            if (_next) { _start(); return }
+            if (_runGen !== _gen) return         // cancelled
+            results = _buf
+            busy = false
+            landed()
         }
     }
 
-    Process {
-        id: fzfProc
-        stdout: StdioCollector { id: fzfCollector }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 || exitCode === null) {
-                const txt = fzfCollector.text ?? ""
-                root.fzfResults = txt.split("\n").filter(l => l.length > 0).slice(0, 150)
-            } else {
-                root.fzfResults = []
-            }
-            root.fzfDone = true
-        }
+    Search {
+        id: nameSearch
+        limit: 60
+        onLanded: root.afterLanding()
+    }
+    Search {
+        id: contentSearch
+        limit: 40
+        onLanded: root.afterLanding()
     }
 
-    property var fzfResults: []
-    property bool fzfDone: false
-
-    function runContentSearch(q) {
-        if (!q || q.length < 2) {
-            root.contentResults = []
-            root.contentSearching = false
-            root.contentDone = false
-            return
+    // fzf pass is cheap (~15 ms on ~13k paths): short debounce just coalesces key repeat
+    Timer {
+        id: nameTimer
+        interval: 30
+        onTriggered: {
+            const q = root.query.trim()
+            if (!q) { nameSearch.cancel(); return }
+            nameSearch.run(["sh", "-c", 'exec fzf --scheme=path --filter="$1" < "$2"', "sh", q, root.indexFile])
         }
-        root.contentSearching = true
-        root.contentDone = false
-        contentProc.exec([
-            "rg", "--fixed-strings", "--line-number",
-            "--max-columns", "100", "--max-count", "1",
-            "--no-messages",
-            "--", q, "/home/caugello"
-        ])
     }
-
-    function runFzf(q) {
-        root.fzfDone = false
-        if (!q || q.length < 2) {
-            root.fzfResults = []
-            root.fzfDone = true
-            return
-        }
-        // fzf ranks the whole index itself (rg inside the shell pipes to fzf,
-        // so no QML stdin plumbing needed). ~30 ms for 29k files.
-        // queries starting with "-" break fzf's arg parsing — skip fzf then.
-        if (q.startsWith("-")) { root.fzfDone = true; return }
-        // shell-safe single-quote escaping so spaces/quotes survive sh -c
-        const sq = "'" + q.replace(/'/g, "'\\''") + "'"
-        fzfProc.exec(["sh", "-c", "rg --files --follow /home/caugello | fzf --filter " + sq])
-    }
-
-    // debounced content search while typing in files mode
+    // content: wait until typing pauses; ripgrep stops early once 40 hits are in
     Timer {
         id: contentTimer
-        interval: 220
-        onTriggered: root.runContentSearch(root.query.trim())
-    }
-
-    // debounced fzf ranking pass (fzf's fuzzy scoring beats the JS approximation)
-    Timer {
-        id: fzfTimer
-        interval: 260
-        onTriggered: root.runFzf(root.query.trim())
-    }
-
-    function refreshFileIndex() {
-        if (!root.fileIndexReady) fileIndexProc.running = true
-    }
-
-    function resultCount(): int {
-        return root.mode === "apps" ? root.filteredApps.length : root.fileRows.length
-    }
-
-    // start a fresh search when entering files mode
-    onModeChanged: {
-        if (mode === "files") {
-            refreshFileIndex()
-            contentTimer.restart()
-            fzfTimer.restart()
+        interval: 300
+        onTriggered: {
+            const q = root.query.trim()
+            if (q.length < 3) { contentSearch.cancel(); return }
+            contentSearch.run(["rg", "--fixed-strings", "--smart-case", "--line-number", "--no-heading",
+                               "--with-filename", "--max-columns", "160", "--max-count", "1",
+                               "--max-filesize", "2M", "--no-messages", "-g", "!**/go/pkg/**",
+                               "--", q, root.home, root.home + "/.dotfiles"])
         }
     }
 
-    // periodic refresh while the launcher is open (files change often)
-    Timer {
-        interval: 300000   // 5 min
-        running: root.open
-        repeat: true
-        onTriggered: root.refreshFileIndex()
-    }
-
-    // ── filename fuzzy scoring (JS, instant for the common case) ──
-    // Subsequence match (like fzf): every query char must appear in order.
-    // Bonuses: contiguous match, match starting at basename, short paths.
-    function scoreFile(path, q) {
-        if (!q) return 0
-        const lower = path.toLowerCase()
-        let score = 0
-        // contiguous substring first (best signal)
-        const idx = lower.indexOf(q)
-        if (idx >= 0) {
-            score = 1000 - Math.min(idx, 500)          // earlier match = better
-            const base = lower.lastIndexOf("/") + 1
-            if (idx >= base) score += 400               // match inside filename
-            if (idx === base) score += 100             // match at basename start
-            score += Math.max(0, 200 - (path.length - base))  // shorter filename
-            return score
-        }
-        // subsequence match (fzf-style)
-        let qi = 0, gaps = 0, lastPos = -1
-        for (let i = 0; i < lower.length && qi < q.length; i++) {
-            if (lower[i] === q[qi]) {
-                if (lastPos >= 0) gaps += i - lastPos - 1
-                lastPos = i
-                qi++
-            }
-        }
-        if (qi < q.length) return 0                    // no match
-        score = 300 - Math.min(gaps, 200)              // tighter match = better
-        const base = lower.lastIndexOf("/") + 1
-        if (lastPos >= base) score += 150
-        return score
-    }
-
-    property var filteredFiles: {
-        const q = root.query.trim().toLowerCase()
-        const src = root.fileList
-        if (!q) return src.slice(0, 200)
-        const scored = []
-        for (let i = 0; i < src.length; i++) {
-            const s = root.scoreFile(src[i], q)
-            if (s > 0) scored.push({ p: src[i], s: s })
-        }
-        scored.sort((a, b) => b.s - a.s)
-        const out = []
-        for (let i = 0; i < Math.min(scored.length, 150); i++) out.push(scored[i].p)
-        return out
-    }
-
-    // files-mode list = filename matches + content matches (sectioned).
-    // fzf results (when available) take precedence over JS-scored names.
     property var fileRows: {
         const out = []
-        let names = root.filteredFiles
-        if (root.query.trim().length >= 2 && root.fzfDone && root.fzfResults.length > 0) {
-            // merge: fzf-ranked first, then JS-only extras not already present
-            const seen = {}
-            for (let i = 0; i < root.fzfResults.length; i++) {
-                if (!seen[root.fzfResults[i]]) { seen[root.fzfResults[i]] = true; out.push({ kind: "file", path: root.fzfResults[i], line: "", text: "" }) }
-            }
-            for (let i = 0; i < names.length; i++) {
-                if (!seen[names[i]]) { seen[names[i]] = true; out.push({ kind: "file", path: names[i], line: "", text: "" }) }
-            }
-        } else {
-            for (let i = 0; i < names.length; i++) out.push({ kind: "file", path: names[i], line: "", text: "" })
+        const seen = {}
+        const names = nameSearch.results
+        for (let i = 0; i < names.length; i++) {
+            const p = names[i]
+            if (seen[p]) continue
+            seen[p] = true
+            out.push({ key: "f:" + p, kind: "file", path: p, line: "", text: "" })
         }
-        if (root.contentDone) {
-            for (let i = 0; i < root.contentResults.length; i++) {
-                const c = root.contentResults[i]
-                out.push({ kind: "content", path: c.file, line: c.line, text: c.text })
-            }
+        const hits = contentSearch.results
+        for (let i = 0; i < hits.length; i++) {
+            const l = hits[i]
+            const c1 = l.indexOf(":"), c2 = l.indexOf(":", c1 + 1)
+            if (c1 < 0 || c2 < 0) continue
+            const p = l.slice(0, c1), ln = l.slice(c1 + 1, c2)
+            out.push({ key: "c:" + p + ":" + ln, kind: "content", path: p, line: ln, text: l.slice(c2 + 1) })
         }
         return out
     }
+
+    readonly property var rows: root.mode === "apps" ? root.appResults : root.fileRows
+    ScriptModel { id: rowModel; values: root.rows; objectProp: "key" }
+    // rows are diffed in place (no model reset), so the view keeps its scroll
+    // offset; on fresh results with the top row selected, show the top
+    onRowsChanged: if (root.selIndex === 0) Qt.callLater(() => listView.positionViewAtBeginning())
+
+    // one entry point per keystroke / mode switch
+    function search() {
+        root.selIndex = 0
+        if (root.mode === "apps") {
+            root.appResults = root.rankApps(root.query)
+        } else {
+            nameTimer.restart()
+            contentTimer.restart()
+        }
+    }
+
+    function activate() {
+        if (root.mode === "apps") {
+            root.launchApp(root.appResults[root.selIndex])
+        } else if (root.selIndex === 0 && nameSearch.busy && root.query.trim() !== "") {
+            root.launchPending = true          // open the top hit for what was typed, not the stale one
+        } else {
+            const row = root.fileRows[root.selIndex]
+            if (row) root.openPath(row.path)
+        }
+    }
+    function afterLanding() {
+        if (!root.launchPending || nameSearch.busy) return
+        root.launchPending = false
+        const row = root.fileRows[0]
+        if (row) root.openPath(row.path)
+    }
+
+    onModeChanged: { if (mode === "files") root.reindex(); search() }
 
     function openPath(p) {
         if (!p) return
@@ -372,15 +334,20 @@ ShellRoot {
     function launchApp(entry) {
         if (!entry) return
         root.open = false
-        let cmd = (entry.command && entry.command.length > 0)
-            ? entry.command.slice()
-            : [entry.id]
+        root.recordLaunch(entry.id)
+        let cmd = (entry.command && entry.command.length > 0) ? entry.command.slice() : [entry.id]
         // honor workingDirectory via sh -c (execDetached list form doesn't take cwd)
         if (entry.workingDirectory) {
             cmd = ["sh", "-c", "cd " + JSON.stringify(entry.workingDirectory) + " && exec " +
                    cmd.map(c => JSON.stringify(c)).join(" ")]
         }
         Quickshell.execDetached(cmd)
+    }
+
+    Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", root.stateDir])
+        root.rebuildCache()
+        root.reindex()
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -519,7 +486,7 @@ ShellRoot {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: { root.mode = tab.modelData.id; root.selIndex = 0; searchField.forceActiveFocus() }
+                                        onClicked: { root.mode = tab.modelData.id; searchField.forceActiveFocus() }
                                     }
                                 }
                             }
@@ -528,8 +495,8 @@ ShellRoot {
 
                     Text {
                         text: root.mode === "apps"
-                            ? root.filteredApps.length + " apps"
-                            : (root.fileIndexReady ? root.fileList.length + " files" : "indexing…")
+                            ? root.appResults.length + " apps"
+                            : (root.fileIndexReady ? root.fileCount.toLocaleString(Qt.locale("en_US"), "f", 0) + " files" : "indexing…")
                         color: theme.dim
                         font.pixelSize: 11
                         font.family: theme.font
@@ -590,26 +557,13 @@ ShellRoot {
                                     }
                                 }
 
-                                onTextChanged: {
-                                    root.query = text
-                                    root.selIndex = 0
-                                    if (root.mode === "files") {
-                                        contentTimer.restart()
-                                        fzfTimer.restart()
-                                    }
-                                }
+                                onTextChanged: { root.query = text; root.search() }
 
-                                Keys.onReturnPressed: {
-                                    if (root.mode === "apps") {
-                                        root.launchApp(root.filteredApps[root.selIndex])
-                                    } else {
-                                        const row = root.fileRows[root.selIndex]
-                                        if (row) root.openPath(row.path)
-                                    }
-                                }
-                                Keys.onTabPressed: { root.mode = root.mode === "apps" ? "files" : "apps"; root.selIndex = 0 }
+                                Keys.onReturnPressed: root.activate()
+                                Keys.onEnterPressed: root.activate()
+                                Keys.onTabPressed: root.mode = root.mode === "apps" ? "files" : "apps"
                                 Keys.onEscapePressed: root.open = false
-                                Keys.onDownPressed: root.selIndex = Math.min(root.selIndex + 1, resultCount() - 1)
+                                Keys.onDownPressed: root.selIndex = Math.min(root.selIndex + 1, listView.count - 1)
                                 Keys.onUpPressed: root.selIndex = Math.max(root.selIndex - 1, 0)
                             }
                         }
@@ -629,13 +583,14 @@ ShellRoot {
                     highlightFollowsCurrentItem: false
                     onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                    model: root.mode === "apps" ? root.filteredApps : root.fileRows
+                    model: rowModel
+                    reuseItems: true
 
                     // keep selection valid when the list changes
                     onCountChanged: if (root.selIndex >= count) root.selIndex = Math.max(0, count - 1)
 
                     ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
+                        policy: listView.contentHeight > listView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                         contentItem: Rectangle { implicitWidth: 3; color: theme.dim }
                     }
 
@@ -644,7 +599,7 @@ ShellRoot {
                         required property var modelData
                         required property int index
                         readonly property bool selected: root.selIndex === index
-                        readonly property bool isApp: root.mode === "apps"
+                        readonly property bool isApp: (modelData.key ?? "").startsWith("a:")
                         readonly property bool isContent: !isApp && modelData.kind === "content"
 
                         width: ListView.view.width - 6
@@ -696,7 +651,7 @@ ShellRoot {
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
-                                    text: row.isApp ? (row.modelData.name ?? "?") : row.modelData.path.replace(/^\/home\/[^/]+/, "~")
+                                    text: row.isApp ? (row.modelData.name ?? "?") : (row.modelData.path ?? "").replace(/^\/home\/[^/]+/, "~")
                                     color: row.selected ? theme.green : theme.mid
                                     font.pixelSize: 13
                                     font.family: theme.font
@@ -743,7 +698,8 @@ ShellRoot {
                         visible: listView.count === 0
                         text: root.mode === "apps"
                             ? "no matching apps"
-                            : (root.fileIndexReady ? (root.contentSearching ? "searching…" : "no matching files") : "indexing files…")
+                            : root.query.trim() === "" ? "type to search " + root.fileCount.toLocaleString(Qt.locale("en_US"), "f", 0) + " files and their contents"
+                            : (nameSearch.busy || contentSearch.busy) ? "searching…" : "no matching files"
                         color: theme.dim
                         font.pixelSize: 12
                         font.family: theme.font
