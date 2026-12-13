@@ -18,6 +18,11 @@ FADE seconds into rain[0..FADE] — the last frame equals the first.
 
 Usage: python3 gen-matrix-video.py [output.mp4]     (~2 min on a laptop)
        PREVIEW=still.png python3 gen-matrix-video.py   (3 s of rain -> one frame)
+       STILL=1 python3 gen-matrix-video.py             (static wallpaper, full res:
+           3440x1440 -> ~/.local/share/wallpapers/matrix-rain-still.png)
+
+A static wallpaper is the cheap default: a moving one makes Hyprland redo the
+blur behind every translucent window on every video frame.
 """
 import getpass
 import math
@@ -29,12 +34,15 @@ import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-W, H = 1720, 720
+STILL = os.environ.get("STILL")
+S = 2.0 if STILL else 1.0      # the still renders at the screen's native 3440x1440
+W, H = int(1720 * S), int(720 * S)
 FPS = 10
 SECONDS = 40
 FADE = 4
 RENDER = SECONDS + FADE
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.local/share/wallpapers/matrix-rain-loop.mp4")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser(
+    "~/.local/share/wallpapers/matrix-rain-still.png" if STILL else "~/.local/share/wallpapers/matrix-rain-loop.mp4")
 RAW = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "matrix-rain-raw.mp4")
 
 random.seed(1999)  # the year the rain first fell
@@ -88,10 +96,11 @@ def level_color(level, boost):
 
 class Layer:
     def __init__(self, size, col_w, speed, length, scale, density, blur, words):
+        size, col_w = int(size * S), int(col_w * S)
         self.font = mono(size)
         self.size, self.col_w = size, col_w
-        self.speed, self.length = speed, length
-        self.scale, self.blur, self.words = scale, blur, words
+        self.speed, self.length = (speed[0] * S, speed[1] * S), length
+        self.scale, self.blur, self.words = scale, blur * S, words
         slots = W // col_w
         self.columns = [Column(self, i * col_w) for i in range(slots) if random.random() < density]
         self.cache = {}
@@ -161,7 +170,7 @@ gw, gh = bbox[2] - bbox[0], bbox[3] - bbox[1]
 md.text(((W - gw) / 2 - bbox[0], (H - gh) / 2 - bbox[1]), "ク", font=logo_font, fill=255)
 mask = ImageOps.mirror(mask)
 mask_px = mask.load()
-logo_glow = mask.filter(ImageFilter.GaussianBlur(18))
+logo_glow = mask.filter(ImageFilter.GaussianBlur(18 * S))
 
 # vignette: darker edges for depth
 vig = Image.new("L", (W, H), 0)
@@ -170,7 +179,7 @@ for i in range(40):
     t = i / 39
     vd.rectangle([int(W * 0.5 * t * 0.35), int(H * 0.5 * t * 0.35), W - int(W * 0.5 * t * 0.35), H - int(H * 0.5 * t * 0.35)],
                  fill=int(150 + 105 * t))
-vig = vig.filter(ImageFilter.GaussianBlur(60))
+vig = vig.filter(ImageFilter.GaussianBlur(60 * S))
 
 # warm up so frame 0 already has developed rain
 for _ in range(FPS * FADE):
@@ -178,19 +187,19 @@ for _ in range(FPS * FADE):
         for c in L.columns:
             c.step()
 
-PREVIEW = os.environ.get("PREVIEW")
+PREVIEW = OUT if STILL else os.environ.get("PREVIEW")
 proc = None if PREVIEW else subprocess.Popen(
     ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
      "-i", "-", "-c:v", "libopenh264", "-b:v", "6M", "-pix_fmt", "yuv420p", RAW],
     stdin=subprocess.PIPE,
 )
 
-n_frames = FPS * 3 if PREVIEW else FPS * RENDER
+n_frames = FPS * (6 if STILL else 3) if PREVIEW else FPS * RENDER
 for f in range(n_frames):
     base = Image.new("RGB", (W, H), BG)
     # breathing logo glow (one breath per loop)
     breath = 0.5 - 0.5 * math.cos(2 * math.pi * f / (FPS * SECONDS))
-    glow_strength = 0.16 + 0.14 * breath
+    glow_strength = 0.26 if STILL else 0.16 + 0.14 * breath   # a still holds the ク mid-breath
     base = Image.composite(Image.new("RGB", (W, H), (0, 95, 30)), base,
                            logo_glow.point(lambda v, s=glow_strength: int(v * s)))
     bloom = Image.new("RGB", (W // 4, H // 4), (0, 0, 0))

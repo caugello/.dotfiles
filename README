@@ -198,16 +198,23 @@ the theme is selected through gsettings (bootstrap.sh sets gtk-theme, icons,
 fonts). never set GTK_THEME: when it is set at all, even empty, libadwaita
 ignores the user stylesheet.
 
-## background (mpvpaper)
+## background (swaybg, static)
 
-hypr/scripts/gen-matrix-video.py renders ~/.local/share/wallpapers/matrix-rain-loop.mp4
-(not tracked; ~1 min): three depth layers of mirrored katakana with glowing
-heads, the bar's mirrored ク breathing in the centre, and now and then a drop
-spelling one of your words ($USER, hostname, ~/Dev project names, read at
-render time). 1720x720 @ 10 fps H.264, seamless 40 s loop (last frame = first).
+hypr/scripts/gen-matrix-video.py renders the rain: three depth layers of
+mirrored katakana with glowing heads, the bar's mirrored ク glowing in the
+centre, and now and then a drop spelling one of your words ($USER, hostname,
+~/Dev project names, read at render time). outputs are not tracked.
 
-    python3 hypr/.config/hypr/scripts/gen-matrix-video.py
-    PREVIEW=/tmp/still.png python3 hypr/.config/hypr/scripts/gen-matrix-video.py
+    STILL=1 python3 hypr/.config/hypr/scripts/gen-matrix-video.py   # the wallpaper (~25 s)
+        -> ~/.local/share/wallpapers/matrix-rain-still.png, 3440x1440
+    python3 hypr/.config/hypr/scripts/gen-matrix-video.py           # the video loop (~1 min)
+        -> matrix-rain-loop.mp4, 1720x720 @ 10 fps, seamless 40 s
+
+static by default (`livingWallpaper = false` in hyprland.lua): a moving
+wallpaper makes Hyprland recompute the blur behind every translucent window on
+every frame, plus software decode and a 2x upscale. on this 2014 iGPU at
+3440x1440 that was the biggest constant load (and mpvpaper once wedged at
+100% of a core, ignoring SIGTERM). true brings back the mpvpaper loop.
 
 kitty sits at background_opacity 0.30 over it, Hyprland blur 4 x 2.
 

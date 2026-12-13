@@ -32,8 +32,15 @@ local fileManager = "kitty --class yazi --title yazi -o confirm_os_window_close=
 -- See https://wiki.hypr.land/configuring/core/autostart/
 
 hl.on("hyprland.start", function()
-	-- living background: the machine dreams in katakana (follows whichever monitor is active)
-	hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no --panscan=1' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
+	-- background: a still of the rain at native res (scripts/gen-matrix-video.py, STILL=1).
+	-- static on purpose: a moving wallpaper makes Hyprland redo the blur behind every
+	-- translucent window on every frame (old iGPU, 3440x1440). true = the video loop.
+	local livingWallpaper = false
+	if livingWallpaper then
+		hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no --panscan=1' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
+	else
+		hl.exec_cmd("f=~/.local/share/wallpapers/matrix-rain-still.png; [ -f $f ] || f=~/.config/hypr/wallpapers/macdora-crt.png; exec swaybg -m fill -i $f")
+	end
 	-- bar: matrix-bar (quickshell) — floating HUD bar, popovers, notification daemon + toasts.
 	hl.exec_cmd("quickshell -d --config matrix-bar")
 	-- launcher: matrix-launcher (quickshell) — resident, toggled via IPC on SUPER+D
