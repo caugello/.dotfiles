@@ -1,0 +1,113 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  matrix — Plymouth script theme (matrix rice)
+//  Full-screen code rain: each column is ONE pre-rendered strip sprite
+//  (strip-N.png) sliding down, so it stays cheap at boot. Centre: HUD card
+//  with the mirrored ク, mode label and a progress bar.
+//  Layout numbers match the mockup in system/plymouth/gen-assets.py.
+// ═══════════════════════════════════════════════════════════════════════════
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+
+// ── rain ────────────────────────────────────────────────────────────────────
+NSTRIPS = 16;
+CELL = 28;
+STRIP_H = 616;   // 22 glyphs × 28 px
+
+for (i = 0; i < NSTRIPS; i++)
+    strip[i] = Image("strip-" + i + ".png");
+
+cols = Math.Int(W / CELL) + 1;
+for (c = 0; c < cols; c++) {
+    drop[c] = Sprite(strip[Math.Int(Math.Random() * NSTRIPS)]);
+    drop[c].SetX(c * CELL);
+    dropY[c] = -STRIP_H - Math.Random() * H;
+    dropV[c] = 3 + Math.Random() * 9;
+    drop[c].SetY(dropY[c]);
+    drop[c].SetZ(1);
+    drop[c].SetOpacity(0.30 + Math.Random() * 0.45);
+}
+
+fun refresh_callback() {
+    for (c = 0; c < global.cols; c++) {
+        global.dropY[c] += global.dropV[c];
+        if (global.dropY[c] > global.H) {
+            global.dropY[c] = -global.STRIP_H - Math.Random() * global.H * 0.6;
+            global.dropV[c] = 3 + Math.Random() * 9;
+            global.drop[c].SetImage(global.strip[Math.Int(Math.Random() * global.NSTRIPS)]);
+            global.drop[c].SetOpacity(0.30 + Math.Random() * 0.45);
+        }
+        global.drop[c].SetY(global.dropY[c]);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+// ── HUD card ────────────────────────────────────────────────────────────────
+card.image = Image("card.png");
+card.x = Math.Int((W - card.image.GetWidth()) / 2);
+card.y = Math.Int((H - card.image.GetHeight()) / 2);
+card.sprite = Sprite(card.image);
+card.sprite.SetPosition(card.x, card.y, 10);
+
+logo = Sprite(Image("logo.png"));
+logo.SetPosition(card.x + 8, card.y + 30, 11);
+
+caption = Sprite(Image("caption.png"));
+caption.SetPosition(card.x + 92, card.y + 32, 11);
+
+mode = Plymouth.GetMode();
+if (mode == "shutdown")      label_file = "mode-shutdown.png";
+else if (mode == "reboot")   label_file = "mode-reboot.png";
+else if (mode == "resume")   label_file = "mode-resume.png";
+else if (mode == "updates" || mode == "system-upgrade") label_file = "mode-updates.png";
+else                         label_file = "mode-boot.png";
+label = Sprite(Image(label_file));
+label.SetPosition(card.x + 92, card.y + 54, 11);
+
+// ── progress ────────────────────────────────────────────────────────────────
+bar.bg = Sprite(Image("bar-bg.png"));
+bar.bg.SetPosition(card.x + 96, card.y + 88, 11);
+bar.image = Image("bar.png");
+bar.sprite = Sprite();
+bar.sprite.SetPosition(card.x + 96, card.y + 88, 12);
+
+fun progress_callback(duration, progress) {
+    w = Math.Int(300 * progress);
+    if (w < 1) w = 1;
+    global.bar.sprite.SetImage(global.bar.image.Scale(w, 2));
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+// ── passphrase (only if the disk is ever encrypted) ─────────────────────────
+prompt.sprite = Sprite(Image("prompt.png"));
+prompt.sprite.SetPosition(card.x + 92, card.y + 32, 13);
+prompt.sprite.SetOpacity(0);
+bullet_image = Image("bullet.png");
+
+fun display_password_callback(prompt_text, bullets) {
+    global.caption.SetOpacity(0);
+    global.prompt.sprite.SetOpacity(1);
+    for (i = 0; i < 24; i++) {
+        if (!global.bullet[i]) {
+            global.bullet[i] = Sprite(global.bullet_image);
+            global.bullet[i].SetPosition(global.card.x + 92 + i * 13, global.card.y + 54, 13);
+        }
+        if (i < bullets) global.bullet[i].SetOpacity(1);
+        else global.bullet[i].SetOpacity(0);
+    }
+    global.label.SetOpacity(0);
+}
+
+fun display_normal_callback() {
+    global.caption.SetOpacity(1);
+    global.prompt.sprite.SetOpacity(0);
+    global.label.SetOpacity(1);
+    for (i = 0; i < 24; i++)
+        if (global.bullet[i]) global.bullet[i].SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);

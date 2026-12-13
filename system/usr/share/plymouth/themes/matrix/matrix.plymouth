@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=matrix
+Description=Matrix code rain + HUD card (matrix rice). Assets: system/plymouth/gen-assets.py
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/matrix
+ScriptFile=/usr/share/plymouth/themes/matrix/matrix.script

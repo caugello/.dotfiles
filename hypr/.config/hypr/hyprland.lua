@@ -504,42 +504,65 @@ local internal = "eDP-1" -- Verify your laptop display name via `hyprctl monitor
 -- Fallback rule for external monitors
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
-local sync_last = 0
--- force: re-assert the rule even if eDP-1 already looks right. Needed on config
--- (re)load: the reload drops the runtime disable rule and the fallback rule
--- above re-enables eDP-1, while it still reads as disabled at eval time.
-local function sync_monitors(force)
-	-- debounce: monitor events can storm after a state change; coalesce
-	local now = os.clock()
-	if not force and now - sync_last < 0.3 then return end
-	sync_last = now
+-- ── lid / internal panel policy (event-driven; replaces lid-policy.service) ──
+-- Rule: the lid decides.
+--   lid open                          -> eDP-1 on (next to any external)
+--   lid closed + external or AC       -> eDP-1 off, machine stays awake
+--   lid closed + battery, no external -> leave it; logind suspends (HandleLidSwitch)
+local function read_file(path)
+	local f = io.open(path, "r")
+	if not f then return nil end
+	local s = f:read("*a")
+	f:close()
+	return s
+end
 
-	local external_connected = false
+local function lid_is_closed()
+	local s = read_file("/proc/acpi/button/lid/LID0/state")
+	return s ~= nil and s:find("closed") ~= nil
+end
 
-	for _, m in pairs(hl.get_monitors()) do
-		-- only count ENABLED, non-internal monitors as external; a disabled
-		-- eDP-1 still shows up in the list and would cause a re-disable loop
-		if m.name ~= internal and m.enabled then
-			external_connected = true
-			break
-		end
+local function on_ac()
+	for _, name in ipairs({ "ADP1", "ADP0", "AC", "ACAD" }) do
+		local s = read_file("/sys/class/power_supply/" .. name .. "/online")
+		if s then return s:match("1") ~= nil end
 	end
+	return true -- no adapter info: assume AC (never strand a closed laptop)
+end
 
+local function external_connected()
+	-- a disabled eDP-1 still shows up in the list; only count enabled externals
+	for _, m in pairs(hl.get_monitors()) do
+		if m.name ~= internal and m.enabled then return true end
+	end
+	return false
+end
+
+-- force: re-assert the rule even if eDP-1 already looks right. Needed on config
+-- (re)load: the reload drops the runtime rule and the fallback rule above would
+-- re-enable eDP-1 (at scale 1) while it still reads as disabled at eval time.
+-- closed: lid state from the switch event (nil = read /proc).
+local function apply_lid(force, closed)
 	local edp = hl.get_monitor(internal)
-	if external_connected then
-		if edp and (force or edp.enabled) then
-			hl.monitor({ output = internal, disabled = true })
-		end
+	if not edp then return end
+	if closed == nil then closed = lid_is_closed() end
+	local want_off = closed and (external_connected() or on_ac())
+	if want_off then
+		if force or edp.enabled then hl.monitor({ output = internal, disabled = true }) end
 	else
-		if edp and (force or not edp.enabled) then
+		if force or not edp.enabled then
 			hl.monitor({ output = internal, disabled = false, mode = "preferred", position = "auto", scale = 2 })
 		end
 	end
 end
 
--- Check immediately on startup/reload (forced: see sync_monitors)
-sync_monitors(true)
+-- startup / every config reload
+apply_lid(true)
 
--- Re-evaluate whenever a monitor is plugged in or unplugged
-hl.on("monitor.added", sync_monitors)
-hl.on("monitor.removed", sync_monitors)
+-- lid switch events straight from Hyprland (no polling)
+hl.bind("switch:on:Lid Switch", function() apply_lid(false, true) end, { locked = true })
+hl.bind("switch:off:Lid Switch", function() apply_lid(false, false) end, { locked = true })
+
+-- external plugged / unplugged
+hl.on("monitor.added", function() apply_lid(false) end)
+hl.on("monitor.removed", function() apply_lid(false) end)

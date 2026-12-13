@@ -5,7 +5,7 @@ onboarding = false
 # No built-in matrix theme — use dark base + full custom overrides.
 name = "catppuccin"
 
-# Matrix phosphor palette (~/.dotfiles/noctalia/.config/noctalia/palettes/matrix.json)
+# Matrix phosphor palette (same as quickshell/.config/quickshell/matrix-bar/Theme.qml)
 [theme.custom]
 accent = "#00FF41"      # mPrimary
 green = "#00FF41"       # mPrimary

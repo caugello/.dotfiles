@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# bootstrap.sh — wire this repo into $HOME (and optionally /etc).
+#
+#   ./bootstrap.sh              link configs into $HOME
+#   ./bootstrap.sh --dry-run    show what would change, change nothing
+#   ./bootstrap.sh --system     also install system bits via sudo (greetd greeter, logind power key,
+#                               matrix plymouth boot splash)
+#
+# Safe by default: correct links are left alone; a real file that is IDENTICAL
+# to the repo copy is replaced by a link; anything that DIFFERS is reported and
+# skipped (re-run with --force to back it up as <name>.bak-<date> and link).
+set -euo pipefail
+
+REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DRY=0 SYSTEM=0 FORCE=0
+for a in "$@"; do
+  case $a in
+    --dry-run) DRY=1 ;;
+    --system)  SYSTEM=1 ;;
+    --force)   FORCE=1 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    *) echo "unknown option: $a" >&2; exit 2 ;;
+  esac
+done
+
+g=$'\e[32m' y=$'\e[33m' r=$'\e[31m' d=$'\e[2m' n=$'\e[0m'
+ok()   { printf '%s  ok%s    %s\n' "$g" "$n" "$*"; }
+do_()  { printf '%s  link%s  %s\n' "$y" "$n" "$*"; }
+skip() { printf '%s  skip%s  %s\n' "$r" "$n" "$*"; }
+run()  { if (( DRY )); then printf '%s        $ %s%s\n' "$d" "$*" "$n"; else "$@"; fi; }
+
+# repo path (relative to REPO) -> target in $HOME
+LINKS=(
+  "hypr/.config/hypr/hyprland.lua                    .config/hypr/hyprland.lua"
+  "hypr/.config/hypr/hypridle.conf                   .config/hypr/hypridle.conf"
+  "hypr/.config/hypr/hyprtoolkit.conf                .config/hypr/hyprtoolkit.conf"
+  "hypr/.config/hypr/scripts                         .config/hypr/scripts"
+  "hypr/.config/hypr/shaders                         .config/hypr/shaders"
+  "quickshell/.config/quickshell/matrix-bar          .config/quickshell/matrix-bar"
+  "quickshell/.config/quickshell/matrix-launcher     .config/quickshell/matrix-launcher"
+  "quickshell/.config/quickshell/matrix-lock         .config/quickshell/matrix-lock"
+  "quickshell/.config/quickshell/matrix-greeter      .config/quickshell/matrix-greeter"
+  "kitty/.config/kitty                               .config/kitty"
+  "nvim/.config/nvim                                 .config/nvim"
+  "herdr/.config/herdr/config.toml                   .config/herdr/config.toml"
+  "chrome-themes/.config/chrome-themes               .config/chrome-themes"
+  "tmux/.tmux.conf                                   .tmux.conf"
+  "zsh/.config/zshrc                                 .zshrc"
+  "bin/.local/bin/tmux-cwd                           .local/bin/tmux-cwd"
+)
+
+link() {
+  local src="$REPO/$1" dst="$HOME/$2"
+  if [[ ! -e $src ]]; then skip "$2  (missing in repo: $1)"; return; fi
+  if [[ -L $dst && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]]; then ok "$2"; return; fi
+  if [[ -e $dst || -L $dst ]]; then
+    if [[ ! -L $dst && -f $dst && -f $src ]] && cmp -s "$dst" "$src"; then
+      do_ "$2  (identical copy -> link)"; run rm -f "$dst"
+    elif (( FORCE )); then
+      local bak="$dst.bak-$(date +%Y%m%d-%H%M%S)"
+      do_ "$2  (differs -> backed up to $(basename "$bak"))"; run mv "$dst" "$bak"
+    else
+      skip "$2  (exists and differs from repo; --force backs it up and links)"; return
+    fi
+  else
+    do_ "$2"
+  fi
+  run mkdir -p "$(dirname "$dst")"
+  run ln -s "$src" "$dst"
+}
+
+echo "== links -> \$HOME"
+for entry in "${LINKS[@]}"; do
+  read -r src dst <<<"$entry"
+  link "$src" "$dst"
+done
+
+echo "== private settings"
+CFG="$HOME/.config/matrix/config.json"
+if [[ -f $CFG ]]; then ok ".config/matrix/config.json (yours, untouched)"
+else do_ ".config/matrix/config.json (from template — set your weather coordinates)"
+  run mkdir -p "$(dirname "$CFG")"
+  run cp "$REPO/quickshell/.config/quickshell/matrix-bar/config.example.json" "$CFG"
+fi
+
+echo "== stale links"
+for stale in .config/noctalia .config/systemd/user/lid-policy.service; do
+  if [[ -L $HOME/$stale && ! -e $HOME/$stale ]]; then do_ "remove dangling $stale"; run rm -f "$HOME/$stale"; fi
+done
+
+echo "== dependencies"
+missing=()
+for bin in Hyprland quickshell hypridle hyprlock cage greetd kitty nvim tmux \
+           brightnessctl wlsunset playerctl nmcli bluetoothctl powerprofilesctl \
+           pavucontrol blueman-manager nm-connection-editor rg fzf cliphist wl-copy \
+           grim notify-send mpvpaper wofi curl; do
+  command -v "$bin" >/dev/null || missing+=("$bin")
+done
+fonts="$(fc-list : family 2>/dev/null)"   # captured: `fc-list | grep -q` trips pipefail
+[[ $fonts == *"Source Code Pro"* ]]  || missing+=("font:Source Code Pro (adobe-source-code-pro-fonts)")
+[[ $fonts == *"Noto Sans CJK JP"* ]] || missing+=("font:Noto Sans CJK JP (google-noto-sans-cjk-fonts)")
+if (( ${#missing[@]} )); then skip "missing: ${missing[*]}"; else ok "all tools and fonts present"; fi
+
+if (( SYSTEM )); then
+  echo "== system (sudo)"
+  run sudo install -Dm644 "$REPO/system/etc/systemd/logind.conf.d/power-key.conf" \
+      /etc/systemd/logind.conf.d/power-key.conf
+  run sudo systemctl kill -s HUP systemd-logind
+  ok "logind: power key -> session widget, long press -> poweroff"
+  run sudo "$REPO/greetd/scripts/install-greeter.sh"
+  run sudo "$REPO/system/plymouth/install.sh"
+else
+  echo "== system: skipped (run with --system to install greetd greeter + logind power key)"
+fi
+
+(( DRY )) && echo "(dry run — nothing changed)"
+exit 0

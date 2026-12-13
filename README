@@ -1,33 +1,142 @@
 # dotfiles
 
-macdora / fedora / hyprland. matrix phosphor theme.
+macdora / fedora / hyprland (lua config). matrix phosphor theme, end to end:
+boot -> greeter -> desktop -> lock -> shutdown, all the same HUD look.
 
-## layout
+## setup
 
-stow packages: `<app>/.config/<app>/...` mirrors the home directory.
+    git clone <this repo> ~/.dotfiles && cd ~/.dotfiles
+    ./bootstrap.sh --dry-run     # see what would change
+    ./bootstrap.sh               # link everything into $HOME
+    ./bootstrap.sh --system      # + system bits via sudo (greeter, power key, boot splash)
 
-## usage
+bootstrap.sh is idempotent and safe: correct links are left alone, identical
+copies become links, anything that differs is reported and skipped (--force
+backs it up as <name>.bak-<date> first). it also checks tools and fonts.
+the link table lives at the top of the script — add new configs there.
 
-    stow hypr kitty noctalia chrome-themes herdr nvim tmux zsh
+## what's here
 
-to unstow: `stow -D <pkg>`. to restow after edits: `stow -R <pkg>`.
+| dir            | what                                                              |
+|----------------|-------------------------------------------------------------------|
+| hypr           | hyprland.lua, hypridle.conf, scripts (wallpaper/rain gen), shaders |
+| quickshell     | matrix-bar, matrix-launcher, matrix-lock, matrix-greeter (below)  |
+| kitty, nvim, tmux, herdr | terminal, editor, multiplexers (phosphor palette)       |
+| zsh            | .zshrc (secrets stay in untracked ~/.zshrc-envs)                  |
+| chrome-themes  | browser UI theme (load unpacked; pages untouched)                 |
+| bin            | ~/.local/bin helpers (tmux-cwd)                                   |
+| greetd         | greetd config + matrix-greeter-launch (installed by --system)     |
+| system         | logind power key + plymouth boot splash, installed by --system    |
 
-the greetd package is NOT stowed (it installs to /etc and /var/lib):
+## quickshell
 
-    sudo ./greetd/scripts/install-greeter.sh
+all four share one palette (matrix-bar/Theme.qml; the others mirror it):
+green #00FF41, mid #00B82E, dim #008F11, border #003B00, Source Code Pro +
+Noto Sans CJK JP for katakana.
 
-## tracked
+### matrix-bar  (bar, widgets, notifications, polkit, tray, OSD)
 
-- hypr      -- hyprland.lua, scripts (wallpaper gen, matrix rain), shaders
-- kitty     -- terminal (phosphor theme, transparency)
-- noctalia  -- bar/launcher/notifications (custom matrix palette)
-- chrome-themes -- browser UI theme (web pages untouched)
-- herdr, nvim, tmux
-- zsh        -- .zshrc (clean; secrets stay in untracked ~/.zshrc-envs)
-- greetd     -- greeter session + matrix greeter.toml/wallpaper (sudo install script)
+floating HUD bar. every item opens a widget under it; right/middle/wheel are
+quick actions:
+
+    title        window: float/full/max/center/close/kill, send to ws, copy window rule
+                 (middle-click closes the window)
+    clock        clock, calendar (iso weeks, click day = copy date), weather + forecast
+    now playing  players, art, seek, shuffle/loop, ±10s, live level visualizer
+                 (right = play/pause, middle = next, wheel = prev/next)
+    cpu/ram/...  rings, top processes (× terminates), power profile, `top`
+    tray         app icons (phosphor-tinted); right-click = themed menu
+    ●            session: lock / suspend / exit / reboot / power off (2nd click confirms)
+    volume       output+input device pickers, meters, per-app volume
+                 (right = mute out, middle = mute mic, wheel = ±5%)
+    bluetooth    power, scan, pair/connect/forget, device battery (right = power)
+    wifi         networks, inline password join, copy IP (right = radio on/off)
+    battery      brightness, caffeine, night light (wlsunset), power profile
+                 (wheel = brightness; auto-Saver below 20% on battery)
+    bell         notifications, DND, inline actions (right = DND)
+
+also: notification daemon + toasts, polkit agent (katakana-masked password),
+volume/mic/brightness OSD, launcher glyph that glitches (mirrored ク).
+
+ipc:
+
+    qs -c matrix-bar ipc call matrix-bar toggle <panel>   # window clock media system volume
+                                                          # bluetooth network battery power notifs
+    qs -c matrix-bar ipc call matrix-bar brightness 5%+   # used by the brightness keys (shows OSD)
+    qs -c matrix-bar ipc call matrix-bar dnd | caffeine | glitch | close
+
+private settings (untracked, hot-reloads): ~/.config/matrix/config.json,
+template matrix-bar/config.example.json:
+
+    bar.logo / bar.logoMirror / bar.logoGlitch   launcher glyph
+    weather.latitude / longitude / place / units clock widget + night light schedule
+
+### matrix-launcher
+
+SUPER+D / SUPER+Space. apps (desktop entries) and files (ripgrep + fzf,
+content search). tab switches mode.
+
+### matrix-lock
+
+code rain, clock, PAM via /etc/pam.d/hyprlock, password echoed as katakana.
+one-shot process (exits after unlock) so a bar crash can't take it down.
+
+    SUPER+SHIFT+L, session widget, hypridle   -> matrix-lock/lock.sh
+    lock.sh falls back to hyprlock if matrix-lock hasn't locked within 3s
+    MATRIX_LOCK=0 in lock.sh                  -> always hyprlock
+
+    MATRIX_LOCK_PREVIEW=1 qs -c matrix-lock   # window, no lock
+    MATRIX_LOCK_TEST=1 qs -c matrix-lock      # real lock, self-releases after 20s,
+                                              # logs focus/key arrival + PAM result
+
+if it ever dies while locked (red screen): Ctrl+Alt+F3, log in, then
+`WAYLAND_DISPLAY=wayland-1 hyprlock` (misc.allow_session_lock_restore is on).
+
+### matrix-greeter
+
+greetd -> /usr/local/bin/matrix-greeter-launch -> cage + quickshell, reading
+this repo's matrix-greeter live (UI edits need no reinstall). password field
+is live immediately; launches `uwsm-app -- start-hyprland`.
+safety nets: greeter exits badly -> agetty console login on the same VT;
+Ctrl+Alt+F2 always gives a console login.
+
+## boot splash (plymouth)
+
+system/usr/share/plymouth/themes/matrix: full-screen code rain (each column
+is one pre-rendered strip sprite) + HUD card with the mirrored ク, progress
+bar, and SHUTTING DOWN / REBOOTING labels. assets come from
+system/plymouth/gen-assets.py (PIL; outputs are committed).
+
+    sudo system/plymouth/install.sh              # install + rebuild initramfs (running kernel)
+    sudo plymouth-set-default-theme -R bgrt      # rollback
+
+older kernels in GRUB keep their previous initramfs, so they still boot with
+the old splash if this one ever misbehaves.
+
+## idle (hypr/hypridle.conf, times in seconds)
+
+    570  "locking in 30s" toast
+    600  lock
+    660  screens off
+         before sleep: always lock
+    1800 suspend — commented out (docked)
+
+respects idle inhibitors (caffeine, video players). apply edits:
+`pkill hypridle; hypridle &`.
+
+## lid & power
+
+in hyprland.lua, event-driven (lid switch bind + monitor events). the lid decides:
+
+    lid open                          -> laptop panel on (next to any external)
+    lid closed + external or AC       -> panel off, stays awake
+    lid closed + battery, no external -> logind suspends
+
+power key (system/etc/systemd/logind.conf.d/power-key.conf): short press opens
+the session widget, long press powers off.
 
 ## not tracked
 
-- ~/.zshrc-envs -- LITELLM_* vars (sourced by .zshrc)
-- hypr/wallpapers/ -- regenerated by scripts/gen-wallpaper.py
-- *.mp4 -- wallpaper videos, regenerated by scripts/gen-{matrix,code}-video.py
+- ~/.zshrc-envs            — secrets (sourced by .zshrc)
+- ~/.config/matrix/config.json — private bar settings (from the template)
+- hypr/wallpapers/, *.mp4  — regenerated by hypr/scripts/gen-*.py
