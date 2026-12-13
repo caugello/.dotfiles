@@ -362,11 +362,11 @@ hl.bind("ALT + Tab", function()
 	hl.dispatch(hl.dsp.window.bring_to_top())
 end)
 
--- Screenshots (copied to clipboard and saved to ~/Pictures/Screenshots)
-local shotDir = "~/Pictures/Screenshots"
-local shotFile = shotDir .. "/$(date +%Y-%m-%d_%H-%M-%S).png"
-local shotArea = "mkdir -p " .. shotDir .. " && f=" .. shotFile .. ' && grim -g "$(slurp)" "$f" && wl-copy < "$f"'
-local shotFull = "mkdir -p " .. shotDir .. " && f=" .. shotFile .. ' && grim "$f" && wl-copy < "$f"'
+-- Screenshots: saved to ~/Pictures/Screenshots, copied, then a matrix-bar toast
+-- with preview + Copy / Open / Folder / Delete (matrix-bar/scripts/screenshot.sh)
+local shotScript = "~/.config/quickshell/matrix-bar/scripts/screenshot.sh"
+local shotArea = shotScript .. " area"
+local shotFull = shotScript .. " full"
 hl.bind("Print", hl.dsp.exec_cmd(shotArea))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd(shotFull))
 -- MacBook keyboards have no Print key
