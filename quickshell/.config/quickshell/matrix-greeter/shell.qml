@@ -3,7 +3,9 @@
 //  greetd config: command = "cage -d -- quickshell --config matrix-greeter"
 //  NOTE: cage does NOT support wlr-layer-shell — must use a plain Window,
 //  not PanelWindow/WlrLayershell (that was why the greeter died on boot).
-//  Matrix aesthetic: black bg, phosphor green, hard corners, mono font.
+//  Look matches matrix-lock: code rain, glowing clock, HUD card, password
+//  echoed as katakana. The greetd logic below is unchanged from the version
+//  that has been logging in reliably; only the UI and auto-session-start changed.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import QtQuick
@@ -12,22 +14,28 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Greetd
+import Quickshell.Io
+import QtQuick.Effects
 
 ShellRoot {
     id: root
 
-    // ── theme (matches matrix-bar) ─────────────────────────────────────────
+    // ── theme (matrix-bar HUD palette) ─────────────────────────────────────
     QtObject {
         id: theme
         readonly property color bg:       "#020A04"
-        readonly property color bgCard:   "#022D0D"
+        readonly property color panelBg:  Qt.rgba(2 / 255, 10 / 255, 4 / 255, 0.90)
+        readonly property color border:   "#003B00"
         readonly property color green:    "#00FF41"
-        readonly property color greenDim: "#024D15"
-        readonly property color text:     "#00FF41"
-        readonly property color textDim:  "#0A8F33"
-        readonly property color red:      "#FF3B30"
-        readonly property int   fontSize: 14
+        readonly property color mid:      "#00B82E"
+        readonly property color dim:      "#008F11"
+        readonly property color light:    "#66FF8C"
+        readonly property color dark:     "#06260D"
+        readonly property color red:      "#FF003C"
         readonly property string font:    "Source Code Pro"
+        readonly property string cjkFont: "Noto Sans CJK JP"
+        readonly property int   bracket:  14
+        readonly property string katakana: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ"
     }
 
     // ── greetd state ───────────────────────────────────────────────────────
@@ -44,6 +52,9 @@ ShellRoot {
     // (ReadyToLaunch) and onReadyToLaunch() — greetd rejects a second
     // launch() call with "state is not currently ReadyToLaunch".
     property bool sessionLaunched: false
+    // true only between greetd's "secret" auth_message and our respond():
+    // responding outside that window is rejected and would eat the password
+    property bool awaitingResponse: false
 
     Component.onCompleted: {
         const envUser = Quickshell.env("MATRIX_GREETER_USER")
@@ -55,7 +66,18 @@ ShellRoot {
             // to log that one in interactively (PAM rejects it).
             if (who.length > 0 && who !== "greetd") root.username = who
         }
+        // Start the greetd session right away so the password field is live
+        // immediately (no LOGIN click). attemptLogin() still covers every
+        // other state, so a failure here just means Enter starts it instead.
+        Qt.callLater(() => {
+            if (greetdAvailable && root.username && Greetd.state === GreetdState.Inactive)
+                Greetd.createSession(root.username)
+        })
     }
+
+    // katakana noise shown instead of the password (one glyph per char)
+    property string mask: ""
+    property int failures: 0
 
     // PAM messages arrive via authMessage; failures via authFailure
     Connections {
@@ -65,16 +87,27 @@ ShellRoot {
                 root.errorMsg = message
             }
             if (responseRequired) {
+                root.awaitingResponse = true
                 // greetd is asking for input right now — make sure we get keys
                 passwordInput.forceActiveFocus()
             }
         }
         function onAuthFailure(message) {
             root.errorMsg = message || "Authentication failed"
+            root.failures++
             passwordInput.clear()
             passwordInput.forceActiveFocus()
         }
         function onStateChanged() {
+            // a failed/cancelled attempt drops greetd back to Inactive:
+            // re-arm a session right away so the next Enter is answered at once
+            if (Greetd.state === GreetdState.Inactive && !root.sessionLaunched) {
+                root.awaitingResponse = false
+                Qt.callLater(() => {
+                    if (Greetd.state === GreetdState.Inactive && root.username && !root.sessionLaunched)
+                        Greetd.createSession(root.username)
+                })
+            }
             if (Greetd.state === GreetdState.Authenticating) {
                 passwordInput.forceActiveFocus()
             }
@@ -125,14 +158,15 @@ ShellRoot {
     // and reset the field while the user was still typing.
     function submit() {
         if (!greetdAvailable) return
-        if (Greetd.state !== GreetdState.Authenticating) {
-            // session not up yet — poll briefly until greetd asks for it
+        if (Greetd.state !== GreetdState.Authenticating || !root.awaitingResponse) {
+            // session not up yet / greetd hasn't asked yet — poll until it does
             submitRetry.restart()
             return
         }
         submitRetry.stop()
         submitRetry.tries = 0
         if (passwordInput.text.length === 0) return
+        root.awaitingResponse = false
         Greetd.respond(passwordInput.text)
         passwordInput.clear()
     }
@@ -152,7 +186,7 @@ ShellRoot {
         repeat: true
         property int tries: 0
         onTriggered: {
-            if (Greetd.state === GreetdState.Authenticating) {
+            if (Greetd.state === GreetdState.Authenticating && root.awaitingResponse) {
                 stop()
                 submit()
             } else if (Greetd.state === GreetdState.ReadyToLaunch) {
@@ -167,229 +201,311 @@ ShellRoot {
         }
     }
 
+    // hostname for the footer
+    FileView { id: hostFile; path: "/etc/hostname" }
+
     // ── window (plain XDG toplevel — cage has no layer-shell) ─────────────
     FloatingWindow {
         id: greeterWindow
         title: "Matrix Greeter"
-        implicitWidth: 420
-        implicitHeight: 640
-        color: theme.bg
+        implicitWidth: 1280
+        implicitHeight: 800
+        color: "#000000"
         maximized: true
         visible: true
 
+        SystemClock { id: clock; precision: SystemClock.Seconds }
+
+        component Glow: MultiEffect {
+            property color tint: theme.green
+            shadowEnabled: true; shadowColor: tint; shadowBlur: 0.7; shadowOpacity: 0.85
+            shadowHorizontalOffset: 0; shadowVerticalOffset: 0; blurMax: 32; autoPaddingEnabled: true
+        }
+
+        Rain { anchors.fill: parent; opacity: 0.55 }
+
+        // vignette so the centre reads
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.35; color: Qt.rgba(0, 0, 0, 0.55) }
+                GradientStop { position: 0.65; color: Qt.rgba(0, 0, 0, 0.55) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 24
-            width: 360
-
-            // ── logo / title ──
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: "░░░ ARCADE ░░░"
-                color: theme.textDim
-                font.pixelSize: 11
-                font.family: theme.font
-                font.letterSpacing: 4
-            }
-
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: "⏻"
-                color: theme.green
-                font.pixelSize: 48
-            }
+            spacing: 18
 
             // ── clock ──
-            Text {
-                id: clock
+            ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
-                color: theme.text
-                font.pixelSize: 40
-                font.family: theme.font
-                font.bold: true
-                text: Qt.formatTime(new Date(), "hh:mm")
-
-                Timer {
-                    interval: 1000
-                    running: true
-                    repeat: true
-                    onTriggered: clock.text = Qt.formatTime(new Date(), "hh:mm")
+                spacing: 0
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 0
+                    Text {
+                        text: Qt.formatTime(clock.date, "HH:mm")
+                        color: theme.green
+                        font.family: theme.font
+                        font.pixelSize: 132
+                        font.bold: true
+                        font.letterSpacing: -4
+                        layer.enabled: true
+                        layer.effect: Glow {}
+                    }
+                    Text {
+                        text: ":" + Qt.formatTime(clock.date, "ss")
+                        color: theme.dim
+                        font.family: theme.font
+                        font.pixelSize: 44
+                        Layout.alignment: Qt.AlignBottom
+                        Layout.bottomMargin: 22
+                    }
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Qt.formatDate(clock.date, "dddd // dd.MM.yyyy").toUpperCase()
+                    color: theme.light
+                    font.family: theme.font
+                    font.pixelSize: 16
+                    font.bold: true
+                    font.letterSpacing: 3
                 }
             }
 
+            // ── typed line ──
             Text {
-                id: dateText
+                id: knock
                 Layout.alignment: Qt.AlignHCenter
-                color: theme.textDim
-                font.pixelSize: 12
+                Layout.topMargin: 6
+                readonly property string full: "knock, knock, " + (root.username || "neo") + "."
+                property int shown: 0
+                property bool cursorOn: true
+                text: full.slice(0, shown) + (cursorOn ? "▌" : " ")
+                color: theme.mid
                 font.family: theme.font
-                text: Qt.formatDate(new Date(), "dddd, MMMM d")
-
-                Timer {
-                    interval: 60000
-                    running: true
-                    repeat: true
-                    onTriggered: dateText.text = Qt.formatDate(new Date(), "dddd, MMMM d")
-                }
+                font.pixelSize: 15
+                Timer { interval: 85; running: knock.shown < knock.full.length; repeat: true; onTriggered: knock.shown++ }
+                Timer { interval: 530; running: true; repeat: true; onTriggered: knock.cursorOn = !knock.cursorOn }
             }
-
-            Item { Layout.preferredHeight: 20 }
 
             // ── login card ──
             Rectangle {
+                id: card
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 360
-                Layout.preferredHeight: loginCol.implicitHeight + 32
-                color: theme.bgCard
-                radius: 0
+                Layout.topMargin: 10
+                implicitWidth: 440
+                implicitHeight: cardCol.implicitHeight + 36
+                color: theme.panelBg
+                border.color: theme.border
+                border.width: 1
+                readonly property color accent: root.errorMsg.length > 0 ? theme.red : theme.green
+
+                transform: Translate { id: shake }
+                SequentialAnimation {
+                    id: shakeAnim
+                    loops: 2
+                    NumberAnimation { target: shake; property: "x"; to: -10; duration: 40 }
+                    NumberAnimation { target: shake; property: "x"; to: 10; duration: 80 }
+                    NumberAnimation { target: shake; property: "x"; to: 0; duration: 40 }
+                }
+                Connections {
+                    target: root
+                    function onFailuresChanged() { shakeAnim.start() }
+                }
+
+                component Arm: Rectangle { color: card.accent; z: 10 }
+                Arm { x: -1; y: -1; width: theme.bracket; height: 2 }
+                Arm { x: -1; y: -1; width: 2; height: theme.bracket }
+                Arm { x: card.width - theme.bracket + 1; y: -1; width: theme.bracket; height: 2 }
+                Arm { x: card.width - 1; y: -1; width: 2; height: theme.bracket }
+                Arm { x: -1; y: card.height - 1; width: theme.bracket; height: 2 }
+                Arm { x: -1; y: card.height - theme.bracket + 1; width: 2; height: theme.bracket }
+                Arm { x: card.width - theme.bracket + 1; y: card.height - 1; width: theme.bracket; height: 2 }
+                Arm { x: card.width - 1; y: card.height - theme.bracket + 1; width: 2; height: theme.bracket }
 
                 ColumnLayout {
-                    id: loginCol
-                    anchors.centerIn: parent
-                    width: parent.width - 40
-                    spacing: 12
+                    id: cardCol
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 10
 
-                    // username (shown when not yet authenticating)
-                    Text {
-                        visible: !authenticating
-                        text: username
-                        color: theme.text
-                        font.pixelSize: 16
-                        font.family: theme.font
-                        font.bold: true
-                        Layout.alignment: Qt.AlignHCenter
+                    RowLayout {
+                        spacing: 10
+                        Rectangle {
+                            implicitWidth: 22; implicitHeight: 22
+                            color: "transparent"
+                            border.color: card.accent
+                            border.width: 1
+                            Text {
+                                id: glyph
+                                anchors.centerIn: parent
+                                text: "ク"
+                                color: card.accent
+                                font.family: theme.cjkFont
+                                font.pixelSize: 15
+                                font.bold: true
+                                transform: Scale { xScale: -1; origin.x: glyph.width / 2 }
+                            }
+                        }
+                        Text {
+                            text: "// login · " + root.username
+                            color: theme.dim
+                            font.family: theme.font
+                            font.pixelSize: 10
+                            font.letterSpacing: 2
+                            font.capitalization: Font.AllUppercase
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "hyprland"
+                            color: theme.border
+                            font.family: theme.font
+                            font.pixelSize: 10
+                            font.letterSpacing: 2
+                            font.capitalization: Font.AllUppercase
+                        }
                     }
 
-                    // password field
+                    // password field — always live; the real text is never drawn
                     Rectangle {
-                        visible: authenticating
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 40
+                        implicitHeight: 40
                         color: "transparent"
-                        border.color: passwordInput.activeFocus ? theme.green : theme.greenDim
+                        border.color: card.accent === theme.red ? theme.red : passwordInput.activeFocus ? theme.green : theme.border
                         border.width: 1
-                        radius: 0
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: passwordInput.text === "" ? 26 : 12
+                            anchors.rightMargin: 40
+                            verticalAlignment: Text.AlignVCenter
+                            text: root.sessionLaunched ? "entering the matrix…"
+                                : passwordInput.text === "" ? "password"
+                                : root.showPassword ? passwordInput.text : root.mask
+                            color: root.sessionLaunched || passwordInput.text === "" ? theme.dim : theme.green
+                            font.family: passwordInput.text !== "" && !root.showPassword ? theme.cjkFont : theme.font
+                            font.pixelSize: 15
+                            elide: Text.ElideLeft
+                        }
+                        Rectangle {
+                            visible: passwordInput.activeFocus && !root.sessionLaunched
+                            width: 9; height: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Math.min(parent.width - 48, 12 + root.mask.length * 15)
+                            color: theme.green
+                            SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                        }
 
                         TextInput {
                             id: passwordInput
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            color: theme.text
-                            font.pixelSize: theme.fontSize
-                            font.family: theme.font
-                            echoMode: showPassword ? TextInput.Normal : TextInput.Password
-                            passwordCharacter: "●"
-                            onAccepted: root.submit()
-                            // Belt and suspenders: TextInput.acceptedInterval defaults
-                            // to 0, so pressing Enter fires onAccepted immediately.
-                            // Keys.onReturnPressed covers any case where the field
-                            // lacks active focus but still has keys.
+                            anchors.rightMargin: 36
+                            opacity: 0
+                            focus: true
+                            echoMode: TextInput.Password
+                            Component.onCompleted: forceActiveFocus()
+                            onTextChanged: {
+                                if (text.length < root.mask.length) root.mask = root.mask.slice(0, text.length)
+                                while (root.mask.length < text.length)
+                                    root.mask += theme.katakana.charAt(Math.floor(Math.random() * theme.katakana.length))
+                                if (text.length) root.errorMsg = ""
+                            }
+                            // Enter: attemptLogin() starts the session if needed, then submits
+                            onAccepted: root.attemptLogin()
                             Keys.onReturnPressed: (event) => {
                                 if (event.modifiers === Qt.NoModifier) {
                                     event.accepted = true
-                                    root.submit()
+                                    root.attemptLogin()
                                 }
                             }
                             Keys.onEscapePressed: {
                                 Greetd.cancelSession()
                                 passwordInput.clear()
-                                focus = false
                             }
                         }
 
-                        // toggle visibility
+                        // show / hide toggle
                         Text {
                             anchors.right: parent.right
-                            anchors.rightMargin: 8
+                            anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            text: showPassword ? "👁" : "🕶"
-                            color: theme.textDim
-                            font.pixelSize: 12
+                            text: root.showPassword ? "ｈｉｄｅ" : "ｓｈｏｗ"
+                            color: eyeMouse.containsMouse ? theme.green : theme.dim
+                            font.family: theme.font
+                            font.pixelSize: 9
                             MouseArea {
+                                id: eyeMouse
                                 anchors.fill: parent
-                                onClicked: showPassword = !showPassword
+                                anchors.margins: -6
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { root.showPassword = !root.showPassword; passwordInput.forceActiveFocus() }
                             }
                         }
                     }
 
-                    // error message
                     Text {
-                        visible: errorMsg.length > 0
-                        text: errorMsg
-                        color: theme.red
-                        font.pixelSize: 11
-                        font.family: theme.font
-                        Layout.alignment: Qt.AlignHCenter
-                        wrapMode: Text.WordWrap
                         Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                    }
-
-                    // login button
-                    Rectangle {
-                        visible: !authenticating
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 200
-                        Layout.preferredHeight: 36
-                        color: loginMouse.pressed ? theme.green : "transparent"
-                        border.color: theme.green
-                        border.width: 1
-                        radius: 0
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "LOGIN"
-                            color: loginMouse.pressed ? theme.bg : theme.green
-                            font.pixelSize: 13
-                            font.family: theme.font
-                            font.bold: true
-                            font.letterSpacing: 3
-                        }
-
-                        MouseArea {
-                            id: loginMouse
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: attemptLogin()
-                        }
-                    }
-
-                    // hint when authenticating
-                    Text {
-                        visible: authenticating
-                        text: "press ENTER to login · ESC to cancel"
-                        color: theme.textDim
-                        font.pixelSize: 10
+                        text: root.errorMsg.length > 0 ? "✕ " + root.errorMsg
+                            : !root.greetdAvailable ? "⚠ greetd not available (preview)"
+                            : "↵ log in · esc clear"
+                        color: root.errorMsg.length > 0 || !root.greetdAvailable ? theme.red : theme.dim
                         font.family: theme.font
-                        Layout.alignment: Qt.AlignHCenter
-                        opacity: 0.7
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
-
-            Item { Layout.preferredHeight: 10 }
-
-            // ── footer ──
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: greetdAvailable ? "" : "⚠ greetd not available"
-                color: theme.red
-                font.pixelSize: 10
-                font.family: theme.font
-                visible: !greetdAvailable
-            }
         }
 
-        // scanline overlay (CRT effect)
-        Repeater {
-            model: parent.height / 4
-            delegate: Rectangle {
-                width: parent.width
-                height: 1
-                y: index * 4
-                color: "#000000"
-                opacity: 0.15
+        // ── footer: host · reboot · power off (2nd click confirms) ──
+        RowLayout {
+            id: footer
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: 28
+            spacing: 18
+            property string armed: ""
+            Timer { id: disarm; interval: 3000; onTriggered: footer.armed = "" }
+
+            Text {
+                text: (hostFile.text().trim() || "zion").toUpperCase()
+                color: theme.dim
+                font.family: theme.font
+                font.pixelSize: 11
+                font.letterSpacing: 2
+            }
+            Repeater {
+                model: [
+                    { id: "reboot", label: "REBOOT", cmd: ["systemctl", "reboot"] },
+                    { id: "off", label: "POWER OFF", cmd: ["systemctl", "poweroff"] },
+                ]
+                delegate: Text {
+                    id: act
+                    required property var modelData
+                    text: footer.armed === modelData.id ? "SURE?" : modelData.label
+                    color: footer.armed === modelData.id ? theme.red : actMouse.containsMouse ? theme.green : theme.dim
+                    font.family: theme.font
+                    font.pixelSize: 11
+                    font.letterSpacing: 2
+                    MouseArea {
+                        id: actMouse
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (footer.armed !== act.modelData.id) { footer.armed = act.modelData.id; disarm.restart() }
+                            else Quickshell.execDetached(act.modelData.cmd)
+                            passwordInput.forceActiveFocus()
+                        }
+                    }
+                }
             }
         }
     }

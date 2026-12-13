@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# install-greeter.sh — deploy the matrix greeter config system-wide.
+# install-greeter.sh — deploy the matrix greeter system-wide.
 #
 # Installs:
-#   /etc/greetd/config.toml                    -> greeter session (noctalia)
-#   /var/lib/noctalia-greeter/greeter.toml     -> matrix palette + wallpaper
-#   /var/lib/noctalia-greeter/matrix-rain.png  -> greeter background
+#   /etc/greetd/config.toml              -> greetd runs matrix-greeter-launch
+#   /usr/local/bin/matrix-greeter-launch -> cage + quickshell (matrix-greeter),
+#                                           falls back to agetty if it exits badly
+# The greeter UI itself is read live from the owner's
+#   ~/.config/quickshell/matrix-greeter  (symlink into this repo)
+# so UI edits need no reinstall.
 #
 # Usage: sudo ./install-greeter.sh
 set -euo pipefail
@@ -16,30 +19,16 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-command -v noctalia-greeter-session >/dev/null || {
-  echo "error: noctalia-greeter not installed (package: noctalia-greeter)" >&2
-  exit 1
-}
+for bin in greetd cage quickshell; do
+  command -v "$bin" >/dev/null || { echo "error: $bin not installed" >&2; exit 1; }
+done
 
-# --- greetd config (back up existing once) ---------------------------------
+# back up the live config once, then install
+[[ -f /etc/greetd/config.toml && ! -f /etc/greetd/config.toml.bak.pre-matrix ]] \
+  && cp /etc/greetd/config.toml /etc/greetd/config.toml.bak.pre-matrix
 install -Dm644 "$REPO/etc/greetd/config.toml" /etc/greetd/config.toml
-if [[ ! -f /etc/greetd/config.toml.bak ]]; then
-  echo "note: /etc/greetd/config.toml replaced (previous content is gone;"
-  echo "      a fresh .bak is NOT created — restore from this repo if needed)"
-fi
+install -Dm755 "$REPO/usr-local-bin/matrix-greeter-launch" /usr/local/bin/matrix-greeter-launch
 
-# --- greeter appearance ------------------------------------------------------
-install -d -m 750 -o greetd -g greetd /var/lib/noctalia-greeter
-install -m 644 -o greetd -g greetd \
-  "$REPO/var-lib/noctalia-greeter/greeter.toml" \
-  /var/lib/noctalia-greeter/greeter.toml
-install -m 644 -o root -g root \
-  "$REPO/var-lib/noctalia-greeter/matrix-rain.png" \
-  /var/lib/noctalia-greeter/matrix-rain.png
-
-# sanity: TOML must parse
-python3 -c "import tomllib,sys; tomllib.load(open('/var/lib/noctalia-greeter/greeter.toml','rb'))" \
-  || { echo "error: greeter.toml is not valid TOML" >&2; exit 1; }
-
-echo "greeter installed. restart with:  sudo systemctl restart greetd"
-echo "(WARNING: this ends the current graphical session)"
+echo "greeter installed. it takes effect at the next login screen."
+echo "restart now with:  sudo systemctl restart greetd   (ENDS the current session)"
+echo "if it ever fails:  Ctrl+Alt+F2 gives a console login"
