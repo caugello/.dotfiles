@@ -171,6 +171,12 @@ the look (nvim/.config/nvim):
     lua/caugello/core/dashboard.lua      start screen (bare `nvim`): mirrored ク over
                                          katakana rain, f/r/g/e/n/c/l/q actions
     winborder = single                   square borders on every float
+    plugins/treesitter.lua               parsers for the languages in use + auto_install:
+                                         without a parser nvim falls back to regex syntax
+                                         and calls / classes / fields stay plain text
+    python LSP = basedpyright            pyright fork with semantic tokens: parameter
+                                         *uses*, self, constants get their colour too
+                                         (pyright has none). typeCheckingMode = standard
 
 kitty (kitty/.config/kitty/kitty.conf) runs Fira Code; Nerd Font icons come
 from kitty's built-in symbols, katakana from Noto Sans Mono CJK JP.

@@ -174,6 +174,17 @@ return {
 		vim.lsp.config("*", {
 			capabilities = capabilities,
 		})
+		-- Python: basedpyright = pyright + semantic tokens, so parameter uses,
+		-- self, classes and functions get their colours beyond treesitter.
+		-- "standard" keeps pyright's type-checking level (basedpyright's
+		-- default "recommended" would add many new warnings).
+		vim.lsp.config("basedpyright", {
+			settings = {
+				basedpyright = {
+					analysis = { typeCheckingMode = "standard" },
+				},
+			},
+		})
 		-- vim.lsp.config("jdtls", {
 		-- 	config = config_func,
 		-- })

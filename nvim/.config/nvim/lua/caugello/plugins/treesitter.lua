@@ -21,7 +21,19 @@ return {
 				enable = true,
 			},
 			-- ensure these language parsers are installed
+			-- any other language gets its parser the first time a file opens
+			-- (without one, nvim falls back to regex syntax: calls, classes and
+			-- fields stay plain text)
+			auto_install = true,
 			ensure_installed = {
+				"python",
+				"java",
+				"qmljs",
+				"toml",
+				"regex",
+				"diff",
+				"gitcommit",
+				"git_rebase",
 				"json",
 				"javascript",
 				"typescript",

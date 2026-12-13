@@ -36,13 +36,14 @@ return {
 				"graphql",
 				"emmet_ls",
 				"prismals",
-				"pyright",
+				"basedpyright", -- pyright fork with semantic tokens (parameters, self, classes...)
 				"gopls",
 				"jdtls",
 			},
 			automatic_enable = {
 				exclude = {
 					"jdtls",
+					"pyright", -- replaced by basedpyright; never run both
 				},
 			},
 		})
