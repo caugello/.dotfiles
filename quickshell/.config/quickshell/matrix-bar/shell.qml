@@ -32,6 +32,10 @@ ShellRoot {
         function glitch(): void { Ui.glitchLogo() }
         function dnd(): void { Notifs.dnd = !Notifs.dnd }
         function caffeine(): void { Ui.caffeine = !Ui.caffeine }
+        // explicit setters + state, for matrix-agent's set_modes tool
+        function setDnd(on: bool): void { Notifs.dnd = on }
+        function setCaffeine(on: bool): void { Ui.caffeine = on }
+        function modes(): string { return JSON.stringify({ dnd: Notifs.dnd, caffeine: Ui.caffeine }) }
         function brightness(step: string): void { Ui.brightnessStep(step) }
         // centred on the focused screen (keyboard-driven popover)
         function clipboard(): void {
