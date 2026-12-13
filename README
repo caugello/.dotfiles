@@ -158,6 +158,20 @@ at user level, no /etc changes:
                                          opens nvim in kitty. bootstrap.sh makes it
                                          the default for 36 text/code types
 
+the look (nvim/.config/nvim):
+
+    colors/matrix.lua                    own colorscheme, no plugin. interface = phosphor
+                                         greens; code = one distinct hue per role:
+                                           keyword green · function blue · string lime
+                                           number peach · type cyan · builtin violet
+                                           field mint · parameter sand · comment grey-green
+                                         (all >= 5:1 contrast; yazi's code preview matches).
+                                         vim.g.matrix_syntax = "mono" → all-green code
+    lua/caugello/plugins/statusline.lua  lualine HUD strip, NOR/INS/VIS badge
+    lua/caugello/core/dashboard.lua      start screen (bare `nvim`): mirrored ク over
+                                         katakana rain, f/r/g/e/n/c/l/q actions
+    winborder = single                   square borders on every float
+
 kitty (kitty/.config/kitty/kitty.conf) runs Fira Code; Nerd Font icons come
 from kitty's built-in symbols, katakana from Noto Sans Mono CJK JP.
 

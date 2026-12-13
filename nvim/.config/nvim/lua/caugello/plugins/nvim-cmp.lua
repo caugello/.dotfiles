@@ -52,6 +52,10 @@ return {
 			}),
 
 			-- configure lspkind for vs-code like pictograms in completion menu
+			window = {
+				completion = cmp.config.window.bordered({ border = "single", winhighlight = "Normal:Pmenu,FloatBorder:FloatBorder,CursorLine:PmenuSel" }),
+				documentation = cmp.config.window.bordered({ border = "single" }),
+			},
 			formatting = {
 				format = lspkind.cmp_format({
 					maxwidth = 50,

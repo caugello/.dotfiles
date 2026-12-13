@@ -13,6 +13,10 @@ return {
 		telescope.setup({
 			defaults = {
 				path_display = { "smart" },
+				prompt_prefix = "❯ ",
+				selection_caret = "▌ ",
+				entry_prefix = "  ",
+				borderchars = { "─", "│", "─", "│", "┌", "┐", "┘", "└" },
 				file_ignore_patterns = {
 					"node_modules",
 					"dist",

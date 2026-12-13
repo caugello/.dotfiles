@@ -28,11 +28,12 @@ opt.cursorline = true -- highlight the current cursor line
 
 -- appearance
 
--- turn on termguicolors for nightfly colorscheme to work
--- (have to use iterm2 or any other true color terminal)
+-- true colour for the matrix colorscheme (colors/matrix.lua)
 opt.termguicolors = true
 opt.background = "dark" -- colorschemes that can be light or dark will be made dark
 opt.signcolumn = "yes" -- show sign column so that text doesn't shift
+opt.winborder = "single" -- square borders on every float (hover, diagnostics, signature...)
+opt.fillchars = { eob = " ", vert = "│", fold = "─" }
 
 -- backspace
 opt.backspace = "indent,eol,start" -- allow backspace on indent, end of line or insert mode start position
