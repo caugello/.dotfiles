@@ -35,7 +35,7 @@ Singleton {
         bodyMarkupSupported: false
         actionsSupported: true
         persistenceSupported: true
-        imageSupported: false
+        imageSupported: true            // screenshot previews, avatars
 
         onNotification: n => {
             n.tracked = true
