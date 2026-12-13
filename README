@@ -24,6 +24,7 @@ the link table lives at the top of the script — add new configs there.
 | kitty, nvim, tmux, herdr | terminal, editor, multiplexers (phosphor palette)       |
 | zsh            | .zshrc (secrets stay in untracked ~/.zshrc-envs)                  |
 | chrome-themes  | browser UI theme (load unpacked; pages untouched)                 |
+| spicetify      | Spotify theme "Matrix" (same HUD look), see below                 |
 | bin            | ~/.local/bin helpers (tmux-cwd)                                   |
 | greetd         | greetd config + matrix-greeter-launch (installed by --system)     |
 | system         | logind power key + plymouth boot splash, installed by --system    |
@@ -110,6 +111,20 @@ this repo's matrix-greeter live (UI edits need no reinstall). password field
 is live immediately; launches `uwsm-app -- start-hyprland`.
 safety nets: greeter exits badly -> agetty console login on the same VT;
 Ctrl+Alt+F2 always gives a console login.
+
+## spotify (spicetify)
+
+spicetify/.config/spicetify/Themes/Matrix, linked by bootstrap.sh. color.ini
+is the bar palette; user.css maps Spotify's encore tokens onto it and adds the
+HUD: framed panels with corner brackets, square corners, Source Code Pro,
+"// CAPTION" section labels, outlined play button, glowing progress bar,
+phosphor Liked Songs art. selectors stick to spicetify's stable names
+(main-*, Root__*, data-testid), so Spotify updates rarely break it.
+
+    spicetify config current_theme Matrix color_scheme Matrix
+    spicetify apply                      # flatpak: start Spotify again afterwards
+
+a Spotify (flatpak) update drops the patch: run `spicetify backup apply`.
 
 ## boot splash (plymouth)
 

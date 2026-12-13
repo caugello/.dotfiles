@@ -44,6 +44,7 @@ LINKS=(
   "nvim/.config/nvim                                 .config/nvim"
   "herdr/.config/herdr/config.toml                   .config/herdr/config.toml"
   "chrome-themes/.config/chrome-themes               .config/chrome-themes"
+  "spicetify/.config/spicetify/Themes/Matrix         .config/spicetify/Themes/Matrix"
   "tmux/.tmux.conf                                   .tmux.conf"
   "zsh/.config/zshrc                                 .zshrc"
   "bin/.local/bin/tmux-cwd                           .local/bin/tmux-cwd"

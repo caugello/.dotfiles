@@ -1,0 +1,346 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MATRIX — spicetify theme, same HUD language as matrix-bar / launcher:
+   phosphor on near-black, square corners, 1px #003B00 frames with green
+   corner brackets, Source Code Pro, "// CAPTION" section labels.
+   Colours live in color.ini (--spice-*); this file maps Spotify's encore
+   tokens onto them and reshapes the chrome. Selectors stick to spicetify's
+   stable class names (main-*, Root__*, x-*) and data-testid / data-encore-id.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --hud-green: #00FF41;
+    --hud-mid: #00B82E;
+    --hud-dim: #008F11;
+    --hud-light: #66FF8C;
+    --hud-border: #003B00;
+    --hud-dark: #06260D;
+    --hud-bg: #020A04;
+    --hud-red: #FF003C;
+    --hud-font: "Source Code Pro", "Noto Sans Mono CJK JP", "Noto Sans CJK JP", monospace;
+    --hud-glow: 0 0 6px rgba(0, 255, 65, .55);
+    --hud-bracket: 14px;
+    /* four corner brackets in one background */
+    --hud-brackets:
+        linear-gradient(var(--hud-green), var(--hud-green)) top left / var(--hud-bracket) 2px,
+        linear-gradient(var(--hud-green), var(--hud-green)) top left / 2px var(--hud-bracket),
+        linear-gradient(var(--hud-green), var(--hud-green)) top right / var(--hud-bracket) 2px,
+        linear-gradient(var(--hud-green), var(--hud-green)) top right / 2px var(--hud-bracket),
+        linear-gradient(var(--hud-green), var(--hud-green)) bottom left / var(--hud-bracket) 2px,
+        linear-gradient(var(--hud-green), var(--hud-green)) bottom left / 2px var(--hud-bracket),
+        linear-gradient(var(--hud-green), var(--hud-green)) bottom right / var(--hud-bracket) 2px,
+        linear-gradient(var(--hud-green), var(--hud-green)) bottom right / 2px var(--hud-bracket);
+}
+
+/* ── tokens: fonts, radii, surfaces (encore re-declares sets on nested
+      nodes, so pin them everywhere) ─────────────────────────────────────── */
+:root, .encore-dark-theme, .encore-dark-theme *, [class*="encore-"] {
+    --encore-body-font-stack: var(--hud-font) !important;
+    --encore-title-font-stack: var(--hud-font) !important;
+    --encore-variable-font-stack: var(--hud-font) !important;
+    --encore-bodyMono-font-stack: var(--hud-font) !important;
+    --fallback-fonts: var(--hud-font) !important;
+    --encore-corner-radius-smaller: 0 !important;
+    --encore-corner-radius-base: 0 !important;
+    --encore-corner-radius-larger: 0 !important;
+    --encore-corner-radius-larger-2: 0 !important;
+    --encore-corner-radius-larger-3: 0 !important;
+    --card-image-radius: 0 !important;
+    --encore-image-border-radius: 0 !important;
+    --section-border-radius: 0 !important;
+    --progress-bar-radius: 0 !important;
+    --encore-overlay-box-shadow: 0 0 0 1px var(--hud-border), 0 8px 24px #000c !important;
+    --encore-overlay-drop-shadow: none !important;
+}
+.encore-dark-theme, .encore-dark-theme .encore-base-set {
+    --background-base: var(--hud-bg) !important;
+    --background-highlight: var(--hud-dark) !important;
+    --background-press: #0A3A14 !important;
+    --background-elevated-base: #041208 !important;
+    --background-elevated-highlight: var(--hud-dark) !important;
+    --background-elevated-press: #0A3A14 !important;
+    --background-tinted-base: rgba(0, 255, 65, .06) !important;
+    --background-tinted-highlight: rgba(0, 255, 65, .12) !important;
+    --background-tinted-press: rgba(0, 255, 65, .18) !important;
+    --text-base: var(--hud-light) !important;
+    --text-subdued: var(--hud-mid) !important;
+    --text-bright-accent: var(--hud-green) !important;
+    --essential-base: var(--hud-light) !important;
+    --essential-subdued: var(--hud-dim) !important;
+    --essential-bright-accent: var(--hud-green) !important;
+    --essential-negative: var(--hud-red) !important;
+    --text-negative: var(--hud-red) !important;
+    --decorative-base: var(--hud-light) !important;
+    --decorative-subdued: var(--hud-border) !important;
+}
+
+body, input, button, textarea, select {
+    font-family: var(--hud-font) !important;
+}
+::selection { background: var(--hud-green); color: var(--hud-bg); }
+
+/* square everything except artist portraits / avatars */
+*:not(.main-cardImage-circular):not(.main-avatar-image):not(.main-avatar-avatar):not([class*="circular"]) {
+    border-radius: 0 !important;
+}
+
+/* ── layout: the three panels become HUD frames ─────────────────────────── */
+.Root__top-container { background: var(--hud-bg) !important; }
+
+.Root__nav-bar, .Root__main-view, .Root__right-sidebar {
+    position: relative;
+}
+.main-yourLibraryX-libraryContainer,
+.main-view-container,
+.Root__right-sidebar-peekContent,
+.main-nowPlayingView-container {
+    background: rgba(2, 10, 4, .92) !important;
+}
+.Root__nav-bar::after,
+.Root__main-view::after,
+.Root__right-sidebar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--hud-border);
+    background: var(--hud-brackets);
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 10;
+}
+/* the right panel is collapsible: no frame when it is */
+.Root__right-sidebar:not(:has(.Root__right-sidebar-expanded))::after { display: none; }
+
+/* kill the art-coloured gradients behind headers */
+.main-home-homeHeader,
+.main-entityHeader-backgroundColor,
+.main-entityHeader-overlay,
+.main-actionBarBackground-background,
+.main-topBar-background,
+.main-view-container__scroll-node-child > [style*="background-color"]:first-child,
+[data-testid="background-image"] {
+    background: transparent !important;
+    background-image: none !important;
+}
+
+/* faint scanlines over the main view, like the bar's HUD panels */
+.main-view-container::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0, 255, 65, .025) 0 1px, transparent 1px 3px);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* ── captions: "// SECTION" ─────────────────────────────────────────────── */
+.main-shelf-title,
+.main-yourLibraryX-headerContent span[class*="encore-text"],
+.main-nowPlayingView-sectionHeaderText,
+.main-nowPlayingView-headerText {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: .22em !important;
+    text-transform: uppercase !important;
+    color: var(--hud-green) !important;
+    text-shadow: var(--hud-glow);
+}
+/* titles wrap their text in a line-clamped block, so lay the prefix out in a row */
+.main-shelf-title, .main-nowPlayingView-sectionHeaderText { display: flex !important; align-items: baseline; }
+.main-shelf-title::before,
+.main-nowPlayingView-sectionHeaderText::before {
+    content: "//";
+    flex: none;
+    margin-right: .6em;
+    color: var(--hud-dim);
+    text-shadow: none;
+}
+
+/* big titles: phosphor glow */
+h1, .main-entityHeader-title, [data-testid="entityTitle"] h1 {
+    color: var(--hud-green) !important;
+    text-shadow: 0 0 12px rgba(0, 255, 65, .45);
+    letter-spacing: -.02em;
+}
+
+/* ── global nav: search as a HUD input ──────────────────────────────────── */
+.main-globalNav-searchInputContainer input,
+.x-searchInput-searchInputInput {
+    background: rgba(2, 10, 4, .9) !important;
+    box-shadow: inset 0 0 0 1px var(--hud-border) !important;
+    color: var(--hud-green) !important;
+    caret-color: var(--hud-green);
+}
+.main-globalNav-searchInputContainer input:focus,
+.x-searchInput-searchInputInput:focus {
+    box-shadow: inset 0 0 0 1px var(--hud-green), var(--hud-glow) !important;
+}
+.main-globalNav-link-icon, .main-globalNav-navLink {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--hud-border);
+}
+.main-globalNav-navLinkActive { box-shadow: inset 0 0 0 1px var(--hud-green), var(--hud-glow); }
+.main-globalNav-navLinkActive svg { fill: var(--hud-green); }
+
+/* ── chips (filters) = segmented control ────────────────────────────────── */
+[data-encore-id="chip"] {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--hud-border) !important;
+    color: var(--hud-mid) !important;
+}
+[data-encore-id="chip"]:hover { background: var(--hud-dark) !important; color: var(--hud-green) !important; }
+[data-encore-id="chip"][aria-checked="true"], [data-encore-id="chip"][aria-selected="true"],
+button[aria-checked="true"] > [data-encore-id="chip"] {
+    background: var(--hud-green) !important;
+    color: var(--hud-bg) !important;
+    font-weight: 700;
+}
+
+/* ── cards ──────────────────────────────────────────────────────────────── */
+.main-card-cardContainer {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: box-shadow .12s, background .12s;
+}
+.main-card-cardContainer:hover {
+    background: var(--hud-dark) !important;
+    box-shadow: inset 0 0 0 1px var(--hud-green);
+}
+.main-card-imageContainer, .main-cardImage-imageWrapper, .main-cardImage-image {
+    box-shadow: none !important;
+}
+.main-cardImage-imageWrapper { outline: 1px solid var(--hud-border); }
+.main-card-cardTitle { color: var(--hud-light) !important; }
+.main-card-cardMetadata { color: var(--hud-dim) !important; }
+
+/* home shortcut tiles */
+.view-homeShortcutsGrid-shortcutLink {
+    background: rgba(0, 255, 65, .04) !important;
+    box-shadow: inset 0 0 0 1px var(--hud-border);
+}
+.view-homeShortcutsGrid-shortcutLink:hover { background: var(--hud-dark) !important; box-shadow: inset 0 0 0 1px var(--hud-green); }
+
+/* ── buttons ────────────────────────────────────────────────────────────── */
+[data-encore-id="buttonPrimary"] > span, .e-10451-legacy-button-primary > span,
+[data-testid="play-button"] > span {
+    background: var(--hud-green) !important;
+    color: var(--hud-bg) !important;
+    box-shadow: var(--hud-glow) !important;
+}
+[data-encore-id="buttonPrimary"]:hover > span { background: var(--hud-light) !important; }
+[data-encore-id="buttonSecondary"] {
+    box-shadow: inset 0 0 0 1px var(--hud-border) !important;
+    border: 0 !important;
+    color: var(--hud-mid) !important;
+}
+[data-encore-id="buttonSecondary"]:hover { box-shadow: inset 0 0 0 1px var(--hud-green) !important; color: var(--hud-green) !important; }
+/* the green glow spotify puts under cards/play buttons */
+.main-card-PlayButtonContainer, .main-playButton-PlayButton { filter: none !important; }
+
+/* ── library list ───────────────────────────────────────────────────────── */
+.main-yourLibraryX-listItem [role="button"], .main-yourLibraryX-listItem > div {
+    border-left: 2px solid transparent;
+}
+.main-yourLibraryX-listItem:hover > div { background: var(--hud-dark) !important; }
+.main-yourLibraryX-listItem [aria-current="page"],
+.main-yourLibraryX-listItem [aria-selected="true"] {
+    background: rgba(0, 255, 65, .08) !important;
+    border-left-color: var(--hud-green);
+}
+.x-entityImage-imageContainer { outline: 1px solid var(--hud-border); }
+.x-filterBox-filterInput { box-shadow: inset 0 0 0 1px var(--hud-border) !important; }
+
+/* ── track lists ────────────────────────────────────────────────────────── */
+.main-trackList-trackListHeader, .main-trackList-trackListHeaderRow {
+    border-bottom: 1px solid var(--hud-border) !important;
+    text-transform: uppercase;
+    letter-spacing: .15em;
+    font-size: 11px;
+    color: var(--hud-dim) !important;
+    background: var(--hud-bg) !important;
+}
+.main-trackList-trackListRow { box-shadow: inset 2px 0 0 transparent; }
+.main-trackList-trackListRow:hover { background: var(--hud-dark) !important; }
+.main-trackList-trackListRow[aria-selected="true"], .main-trackList-selected {
+    background: rgba(0, 255, 65, .1) !important;
+    box-shadow: inset 2px 0 0 var(--hud-green);
+}
+.main-trackList-rowTitle { color: var(--hud-light) !important; }
+.main-trackList-active .main-trackList-rowTitle,
+.main-trackList-playing .main-trackList-rowTitle { color: var(--hud-green) !important; text-shadow: var(--hud-glow); }
+.main-trackList-rowSectionIndex { color: var(--hud-dim) !important; font-variant-numeric: tabular-nums; }
+
+/* ── now playing bar ────────────────────────────────────────────────────── */
+.Root__now-playing-bar, .main-nowPlayingBar-container {
+    background: var(--hud-bg) !important;
+    border-top: 1px solid var(--hud-border) !important;
+}
+.main-nowPlayingWidget-coverArt, .main-nowPlayingWidget-coverArtContainer { outline: 1px solid var(--hud-border); box-shadow: none !important; }
+.main-trackInfo-name a, .main-trackInfo-name { color: var(--hud-green) !important; }
+.main-trackInfo-artists, .main-trackInfo-artists a { color: var(--hud-mid) !important; }
+.playback-bar__progress-time-elapsed, .main-playbackBarRemainingTime-container {
+    color: var(--hud-dim) !important;
+    font-variant-numeric: tabular-nums;
+}
+/* play/pause: outlined square that fills on hover (like the bar's buttons) */
+[data-testid="control-button-playpause"] > span {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--hud-green), var(--hud-glow) !important;
+    color: var(--hud-green) !important;
+}
+[data-testid="control-button-playpause"] svg { fill: currentColor !important; }
+[data-testid="control-button-playpause"]:hover > span { background: var(--hud-green) !important; color: var(--hud-bg) !important; }
+.player-controls__buttons button[aria-checked="true"] svg,
+.main-nowPlayingBar-extraControls button[data-active="true"] svg { fill: var(--hud-green) !important; filter: drop-shadow(var(--hud-glow)); }
+
+/* progress + volume: thin track, glowing fill, square handle */
+.x-progressBar-progressBarBg {
+    --bg-color: var(--hud-border) !important;
+    --fg-color: var(--hud-green) !important;
+    --is-active-fg-color: var(--hud-green) !important;
+    height: 3px !important;
+}
+.x-progressBar-fillColor { background: var(--hud-green) !important; box-shadow: var(--hud-glow); }
+.progress-bar__slider {
+    width: 8px !important;
+    height: 8px !important;
+    background: var(--hud-green) !important;
+    box-shadow: var(--hud-glow) !important;
+}
+
+/* ── right sidebar (now playing view) ───────────────────────────────────── */
+.main-nowPlayingView-coverArt, .main-nowPlayingView-coverArtContainer { outline: 1px solid var(--hud-border); }
+.main-nowPlayingView-section {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--hud-border);
+}
+
+/* ── menus, tooltips, dialogs ───────────────────────────────────────────── */
+#context-menu, .main-contextMenu-menu, [role="menu"], [role="dialog"] > div, .main-popover-popover {
+    background: rgba(4, 18, 8, .97) !important;
+    box-shadow: 0 0 0 1px var(--hud-border), 0 10px 30px #000c !important;
+}
+.main-contextMenu-menuItemButton:hover, [role="menuitem"]:hover, [role="menuitem"]:focus {
+    background: var(--hud-dark) !important;
+    color: var(--hud-green) !important;
+}
+.main-contextMenu-menuItemButton:hover svg { fill: var(--hud-green); }
+[role="tooltip"], .main-contextMenu-tippy, .encore-text-body-small[role="tooltip"] {
+    background: var(--hud-bg) !important;
+    color: var(--hud-green) !important;
+    box-shadow: 0 0 0 1px var(--hud-green) !important;
+}
+
+/* ── scrollbars ─────────────────────────────────────────────────────────── */
+.os-scrollbar-handle, ::-webkit-scrollbar-thumb { background: var(--hud-dim) !important; }
+.os-scrollbar-handle:hover, ::-webkit-scrollbar-thumb:hover { background: var(--hud-green) !important; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* resize handles between panels */
+.LayoutResizer__resize-bar:hover, .LayoutResizer__resize-bar:active { border-color: var(--hud-green) !important; }
+
+/* ── Liked Songs art: phosphor heart instead of the blue/purple gradient ── */
+img[src*="misc.scdn.co/liked-songs"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3Cfilter id='g' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='100' height='100' fill='%2306260D'/%3E%3Cpath d='M0 0h100v100H0z' fill='none' stroke='%23003B00' stroke-width='2'/%3E%3Cg fill='%2300FF41'%3E%3Cpath filter='url(%23g)' opacity='.7' d='M50 79 23 52c-8-8-8-20 0-27 7-6 18-5 27 5 9-10 20-11 27-5 8 7 8 19 0 27z'/%3E%3Cpath d='M50 79 23 52c-8-8-8-20 0-27 7-6 18-5 27 5 9-10 20-11 27-5 8 7 8 19 0 27z'/%3E%3C/g%3E%3C/svg%3E");
+    background: var(--hud-dark);
+}
