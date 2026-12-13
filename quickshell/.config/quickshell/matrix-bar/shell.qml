@@ -5,6 +5,7 @@
 //  IPC:      qs -c matrix-bar ipc call matrix-bar toggle <panel>
 //              panels: window clock media system volume bluetooth network battery power notifs
 //            qs -c matrix-bar ipc call matrix-bar glitch | dnd | caffeine
+//            qs -c matrix-bar ipc call matrix-bar brightness 5%+   (shows the OSD)
 //  Private settings: ~/.config/matrix/config.json (see config.example.json)
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -30,6 +31,7 @@ ShellRoot {
         function glitch(): void { Ui.glitchLogo() }
         function dnd(): void { Notifs.dnd = !Notifs.dnd }
         function caffeine(): void { Ui.caffeine = !Ui.caffeine }
+        function brightness(step: string): void { Ui.brightnessStep(step) }
     }
 
     // smart power: drop to Saver below 20% on battery, restore when plugged in
@@ -57,6 +59,8 @@ ShellRoot {
     }
 
     Toasts {}
+    Osd {}
+    PolkitDialog {}
 
     WindowPanel {}
     ClockPanel {}
@@ -68,4 +72,5 @@ ShellRoot {
     PowerPanel {}
     SessionPanel {}
     NotifPanel {}
+    TrayMenu {}
 }

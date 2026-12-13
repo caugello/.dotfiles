@@ -27,7 +27,7 @@ Popover {
     }
     function setBrightness(v) {
         brightness = v
-        Ui.run("brightnessctl -q -c backlight set " + Math.max(1, Math.round(v * 100)) + "%")
+        Ui.brightnessStep(Math.max(1, Math.round(v * 100)) + "%")
     }
 
     onShownChanged: if (shown) probe.running = true

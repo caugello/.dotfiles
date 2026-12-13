@@ -8,6 +8,8 @@ import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Services.Mpris
+import Quickshell.Services.SystemTray
+import QtQuick.Effects
 
 // Floating HUD top bar (one per screen).
 //  left:   launcher glyph · workspaces · active window
@@ -293,6 +295,42 @@ PanelWindow {
 
         HudText { text: "│"; color: Theme.border }
 
+        // system tray: icons tinted phosphor; left = activate, right = themed menu,
+        // middle = secondary action, wheel = app scroll
+        Repeater {
+            model: SystemTray.items
+            delegate: BarItem {
+                id: tray
+                required property var modelData
+                onClicked: {
+                    if (modelData.onlyMenu && modelData.hasMenu) { Ui.trayItem = modelData; bar.open("tray", tray) }
+                    else modelData.activate()
+                }
+                onRightClicked: if (modelData.hasMenu) { Ui.trayItem = modelData; bar.open("tray", tray) }
+                onMiddleClicked: modelData.secondaryActivate()
+                onScrolled: event => modelData.scroll(event.angleDelta.y / 120, false)
+                Item {
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    Image {
+                        id: trayIcon
+                        anchors.fill: parent
+                        source: tray.modelData.icon
+                        sourceSize: Qt.size(32, 32)
+                        smooth: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: trayIcon
+                        colorization: 1.0
+                        colorizationColor: tray.modelData.status === Status.NeedsAttention ? Theme.red : Theme.green
+                        brightness: 0.1
+                    }
+                }
+            }
+        }
+
         HudText { visible: bar.layout !== ""; text: bar.layout }
 
         // session menu
@@ -365,7 +403,7 @@ PanelWindow {
             id: bat
             visible: bar.battery?.isLaptopBattery ?? false
             onClicked: bar.open("battery", bat)
-            onScrolled: event => Ui.run("brightnessctl -q -c backlight set 5%" + (event.angleDelta.y > 0 ? "+" : "-"))
+            onScrolled: event => Ui.brightnessStep(event.angleDelta.y > 0 ? "5%+" : "5%-")
             readonly property int pct: Math.round((bar.battery?.percentage ?? 1) * 100)
             readonly property bool charging: bar.battery?.state === UPowerDeviceState.Charging
                                           || bar.battery?.state === UPowerDeviceState.PendingCharge

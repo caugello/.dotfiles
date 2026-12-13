@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 //  MATRIX LAUNCHER — quickshell floating app launcher
-//  Clean card: search + app list (icon + name) + file search (fzf/ripgrep).
-//  Phosphor green on black, hard corners, mono font. No gimmicks.
+//  HUD card (same look as matrix-bar's widgets): search + app list + file
+//  search (fzf/ripgrep). Phosphor palette, corner brackets, mono font.
 //
 //  App list is cached as plain JS objects (rebuilt when DesktopEntries change)
 //  so search/filtering never touches QObjects on the keystroke path.
@@ -20,25 +20,30 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
+import QtQuick.Effects
 
 ShellRoot {
     id: root
 
-    // ── theme (must match matrix-bar) ──────────────────────────────────────
+    // ── theme: mirrors matrix-bar/Theme.qml (HUD palette) ──────────────────
     QtObject {
         id: theme
+        readonly property color panelBg:  Qt.rgba(2 / 255, 10 / 255, 4 / 255, 0.94)
         readonly property color bg:       "#020A04"
-        readonly property color bgCard:   "#022D0D"
-        readonly property color green:    "#00FF41"
-        readonly property color greenDim: "#024D15"
-        readonly property color greenMid: "#0A8F33"
-        readonly property color text:     "#00FF41"
-        readonly property color textDim:  "#0A8F33"
+        readonly property color border:   "#003B00"
+        readonly property color green:    "#00FF41"   // primary / active
+        readonly property color mid:      "#00B82E"   // body text
+        readonly property color dim:      "#008F11"   // labels, idle
+        readonly property color light:    "#66FF8C"   // highlights
+        readonly property color dark:     "#06260D"   // hover fill
+        readonly property color selBg:    Qt.rgba(0, 1, 0.25, 0.10)
         readonly property string font:    "Source Code Pro"
+        readonly property string cjkFont: "Noto Sans CJK JP"
         readonly property int   cardW:    640
         readonly property int   cardH:    440
         readonly property int   rowH:     44
-        readonly property int   iconSize: 28
+        readonly property int   iconSize: 26
+        readonly property int   bracket:  14
     }
 
     property bool open: false
@@ -158,7 +163,7 @@ ShellRoot {
         id: fileIndexProc
         command: ["rg", "--files", "--follow", "/home/caugello"]
         stdout: StdioCollector { id: fileIndexCollector }
-        onExited: {
+        onExited: (exitCode, exitStatus) => {
             if (exitCode === 0 || exitCode === null) {
                 const txt = fileIndexCollector.text ?? ""
                 if (txt.length > 0) {
@@ -172,7 +177,7 @@ ShellRoot {
     Process {
         id: contentProc
         stdout: StdioCollector { id: contentCollector }
-        onExited: {
+        onExited: (exitCode, exitStatus) => {
             if (exitCode === 0 || exitCode === null) {
                 const txt = contentCollector.text ?? ""
                 const out = []
@@ -198,7 +203,7 @@ ShellRoot {
     Process {
         id: fzfProc
         stdout: StdioCollector { id: fzfCollector }
-        onExited: {
+        onExited: (exitCode, exitStatus) => {
             if (exitCode === 0 || exitCode === null) {
                 const txt = fzfCollector.text ?? ""
                 root.fzfResults = txt.split("\n").filter(l => l.length > 0).slice(0, 150)
@@ -399,15 +404,6 @@ ShellRoot {
         implicitWidth: theme.cardW
         implicitHeight: theme.cardH
 
-        // dim the world behind the card (only when open)
-        Rectangle {
-            anchors.fill: parent
-            color: "#000000"
-            opacity: root.open ? 0.5 : 0
-            visible: root.open
-            Behavior on opacity { NumberAnimation { duration: 110 } }
-        }
-
         MouseArea {   // click outside card closes
             anchors.fill: parent
             visible: root.open
@@ -420,101 +416,136 @@ ShellRoot {
             anchors.centerIn: parent
             width: theme.cardW
             height: theme.cardH
-            color: theme.bg
-            border.color: theme.greenDim
+            color: theme.panelBg
+            border.color: theme.border
             border.width: 1
-            radius: 0
             visible: root.open
-            scale: root.open ? 1 : 0.94
+            scale: root.open ? 1 : 0.96
             opacity: root.open ? 1 : 0
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
             Behavior on opacity { NumberAnimation { duration: 100 } }
 
             onVisibleChanged: if (visible) Qt.callLater(() => searchField.forceActiveFocus())
 
+            // HUD corner brackets
+            component Arm: Rectangle { color: theme.green; z: 10 }
+            Arm { x: -1; y: -1; width: theme.bracket; height: 2 }
+            Arm { x: -1; y: -1; width: 2; height: theme.bracket }
+            Arm { x: card.width - theme.bracket + 1; y: -1; width: theme.bracket; height: 2 }
+            Arm { x: card.width - 1; y: -1; width: 2; height: theme.bracket }
+            Arm { x: -1; y: card.height - 1; width: theme.bracket; height: 2 }
+            Arm { x: -1; y: card.height - theme.bracket + 1; width: 2; height: theme.bracket }
+            Arm { x: card.width - theme.bracket + 1; y: card.height - 1; width: theme.bracket; height: 2 }
+            Arm { x: card.width - 1; y: card.height - theme.bracket + 1; width: 2; height: theme.bracket }
+
+            component Label: Text {
+                color: theme.dim
+                font.family: theme.font
+                font.pixelSize: 10
+                font.letterSpacing: 2
+                font.capitalization: Font.AllUppercase
+            }
+
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 0
-                spacing: 0
+                anchors.margins: 16
+                spacing: 12
 
-                // ── header: mode tabs ──
-                Rectangle {
+                // ── header: glyph · caption · mode tabs · count ──
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: 40
-                    color: "transparent"
+                    spacing: 12
 
-                    RowLayout {
-                        anchors {
-                            fill: parent
-                            leftMargin: 12
-                            rightMargin: 12
+                    Rectangle {
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        color: "transparent"
+                        border.color: theme.green
+                        border.width: 1
+                        Text {
+                            id: glyph
+                            anchors.centerIn: parent
+                            text: "ク"
+                            color: theme.green
+                            font.family: theme.cjkFont
+                            font.pixelSize: 15
+                            font.bold: true
+                            transform: Scale { xScale: -1; origin.x: glyph.width / 2 }
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                shadowEnabled: true; shadowColor: theme.green; shadowBlur: 0.6
+                                shadowOpacity: 0.9; shadowHorizontalOffset: 0; shadowVerticalOffset: 0; blurMax: 12
+                            }
                         }
-                        spacing: 6
+                    }
 
-                        Repeater {
-                            model: [
-                                { id: "apps",    label: "APPS" },
-                                { id: "files",   label: "FILES" }
-                            ]
+                    Label { text: "// " + (root.mode === "apps" ? "run" : "find") }
 
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property bool active: root.mode === modelData.id
-                                width: tabText.implicitWidth + 22
-                                implicitHeight: 24
-                                radius: 0
-                                color: active ? theme.green : "transparent"
-                                border.color: theme.greenDim
-                                border.width: 1
+                    Item { Layout.fillWidth: true }
 
-                                Text {
-                                    id: tabText
-                                    anchors.centerIn: parent
-                                    text: modelData.label
-                                    color: active ? theme.bg : theme.textDim
-                                    font.pixelSize: 11
-                                    font.family: theme.font
-                                    font.bold: active
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.mode = modelData.id
-                                        root.selIndex = 0
+                    // segmented mode picker (same as the bar's widgets)
+                    Rectangle {
+                        implicitWidth: tabs.implicitWidth + 2
+                        implicitHeight: 26
+                        color: "transparent"
+                        border.color: theme.border
+                        border.width: 1
+                        Row {
+                            id: tabs
+                            anchors.centerIn: parent
+                            Repeater {
+                                model: [
+                                    { id: "apps",  label: "Apps" },
+                                    { id: "files", label: "Files" }
+                                ]
+                                delegate: Rectangle {
+                                    id: tab
+                                    required property var modelData
+                                    readonly property bool active: root.mode === modelData.id
+                                    width: tabText.implicitWidth + 24
+                                    height: 24
+                                    color: active ? theme.green : tabMouse.containsMouse ? theme.dark : "transparent"
+                                    Text {
+                                        id: tabText
+                                        anchors.centerIn: parent
+                                        text: tab.modelData.label
+                                        color: tab.active ? theme.bg : theme.mid
+                                        font.pixelSize: 12
+                                        font.family: theme.font
+                                        font.bold: tab.active
+                                    }
+                                    MouseArea {
+                                        id: tabMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { root.mode = tab.modelData.id; root.selIndex = 0; searchField.forceActiveFocus() }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: root.mode === "apps"
-                                ? root.filteredApps.length + " apps"
-                                : (root.fileIndexReady ? root.fileList.length + " files" : "indexing…")
-                            color: theme.greenDim
-                            font.pixelSize: 10
-                            font.family: theme.font
-                        }
+                    Text {
+                        text: root.mode === "apps"
+                            ? root.filteredApps.length + " apps"
+                            : (root.fileIndexReady ? root.fileList.length + " files" : "indexing…")
+                        color: theme.dim
+                        font.pixelSize: 11
+                        font.family: theme.font
                     }
                 }
-
-                // separator
-                Rectangle { Layout.fillWidth: true; height: 1; color: theme.greenDim }
 
                 // ── search field ──
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 42
-                    color: theme.bgCard
+                    implicitHeight: 40
+                    color: "transparent"
+                    border.color: searchField.activeFocus ? theme.green : theme.border
+                    border.width: 1
 
                     RowLayout {
-                        anchors {
-                            fill: parent
-                            leftMargin: 12
-                            rightMargin: 12
-                        }
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                         spacing: 10
 
                         Text {
@@ -525,35 +556,62 @@ ShellRoot {
                             font.bold: true
                         }
 
-                        TextInput {
-                            id: searchField
+                        Item {
                             Layout.fillWidth: true
-                            color: theme.text
-                            font.pixelSize: 15
-                            font.family: theme.font
-                            clip: true
-                            selectByMouse: true
-
-                            onTextChanged: {
-                                root.query = text
-                                root.selIndex = 0
-                                if (root.mode === "files") {
-                                    contentTimer.restart()
-                                    fzfTimer.restart()
-                                }
+                            implicitHeight: searchField.implicitHeight
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14          // clear of the block cursor
+                                visible: searchField.text === ""
+                                text: root.mode === "apps" ? "launch an app…" : "find a file or text in ~…"
+                                color: theme.dim
+                                font.pixelSize: 14
+                                font.family: theme.font
                             }
-
-                            Keys.onReturnPressed: {
-                                if (root.mode === "apps") {
-                                    root.launchApp(root.filteredApps[root.selIndex])
-                                } else {
-                                    const row = root.fileRows[root.selIndex]
-                                    if (row) root.openPath(row.path)
+                            TextInput {
+                                id: searchField
+                                anchors.fill: parent
+                                color: theme.green
+                                selectionColor: theme.dim
+                                selectedTextColor: theme.bg
+                                font.pixelSize: 14
+                                font.family: theme.font
+                                clip: true
+                                selectByMouse: true
+                                cursorDelegate: Rectangle {
+                                    width: 8
+                                    color: theme.green
+                                    visible: searchField.activeFocus
+                                    SequentialAnimation on opacity {
+                                        loops: Animation.Infinite
+                                        NumberAnimation { to: 0; duration: 500 }
+                                        NumberAnimation { to: 1; duration: 500 }
+                                    }
                                 }
+
+                                onTextChanged: {
+                                    root.query = text
+                                    root.selIndex = 0
+                                    if (root.mode === "files") {
+                                        contentTimer.restart()
+                                        fzfTimer.restart()
+                                    }
+                                }
+
+                                Keys.onReturnPressed: {
+                                    if (root.mode === "apps") {
+                                        root.launchApp(root.filteredApps[root.selIndex])
+                                    } else {
+                                        const row = root.fileRows[root.selIndex]
+                                        if (row) root.openPath(row.path)
+                                    }
+                                }
+                                Keys.onTabPressed: { root.mode = root.mode === "apps" ? "files" : "apps"; root.selIndex = 0 }
+                                Keys.onEscapePressed: root.open = false
+                                Keys.onDownPressed: root.selIndex = Math.min(root.selIndex + 1, resultCount() - 1)
+                                Keys.onUpPressed: root.selIndex = Math.max(root.selIndex - 1, 0)
                             }
-                            Keys.onEscapePressed: root.open = false
-                            Keys.onDownPressed: root.selIndex = Math.min(root.selIndex + 1, resultCount() - 1)
-                            Keys.onUpPressed: root.selIndex = Math.max(root.selIndex - 1, 0)
                         }
                     }
                 }
@@ -564,8 +622,12 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
+                    spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
                     keyNavigationEnabled: false
+                    currentIndex: root.selIndex
+                    highlightFollowsCurrentItem: false
+                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
                     model: root.mode === "apps" ? root.filteredApps : root.fileRows
 
@@ -574,102 +636,103 @@ ShellRoot {
 
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
-                        contentItem: Rectangle {
-                            implicitWidth: 4
-                            color: theme.greenDim
-                        }
+                        contentItem: Rectangle { implicitWidth: 3; color: theme.dim }
                     }
 
                     delegate: Rectangle {
+                        id: row
                         required property var modelData
                         required property int index
                         readonly property bool selected: root.selIndex === index
                         readonly property bool isApp: root.mode === "apps"
                         readonly property bool isContent: !isApp && modelData.kind === "content"
 
-                        width: ListView.view.width
+                        width: ListView.view.width - 6
                         height: theme.rowH
-                        color: selected ? theme.bgCard : "transparent"
-                        // green tick on the left edge of the selected row
-                        Rectangle {
-                            visible: selected
-                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                            width: 2
-                            color: theme.green
-                        }
+                        color: selected ? theme.selBg : rowMouse.containsMouse ? theme.dark : "transparent"
+                        border.color: selected ? theme.green : "transparent"
+                        border.width: 1
 
                         RowLayout {
-                            anchors {
-                                fill: parent
-                                leftMargin: 12
-                                rightMargin: 12
-                            }
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                             spacing: 12
 
-                            // ── icon / glyph ──
+                            // ── icon: phosphor-tinted, true colour when selected ──
                             Item {
                                 Layout.preferredWidth: theme.iconSize
                                 Layout.preferredHeight: theme.iconSize
 
                                 Image {
-                                    anchors.centerIn: parent
-                                    width: theme.iconSize
-                                    height: theme.iconSize
-                                    source: isApp ? (modelData.iconUrl ?? "") : ""
-                                    visible: isApp && status === Image.Ready
+                                    id: appIcon
+                                    anchors.fill: parent
+                                    source: row.isApp ? (row.modelData.iconUrl ?? "") : ""
+                                    sourceSize: Qt.size(theme.iconSize * 2, theme.iconSize * 2)
+                                    visible: row.isApp && status === Image.Ready && row.selected
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
-                                    cache: false
+                                    asynchronous: true
+                                }
+                                MultiEffect {
+                                    anchors.fill: parent
+                                    source: appIcon
+                                    visible: row.isApp && appIcon.status === Image.Ready && !row.selected
+                                    colorization: 1.0
+                                    colorizationColor: theme.mid
+                                    brightness: 0.05
                                 }
                                 Text {
                                     anchors.centerIn: parent
-                                    visible: !isApp || !(modelData.iconUrl ?? "")
-                                    text: isApp ? "▫" : (isContent ? "≡" : "▸")
-                                    color: selected ? theme.green : theme.greenMid
+                                    visible: !row.isApp || appIcon.status !== Image.Ready
+                                    text: row.isApp ? "▫" : (row.isContent ? "≡" : "▸")
+                                    color: row.selected ? theme.green : theme.dim
                                     font.pixelSize: theme.iconSize - 8
                                     font.family: theme.font
                                 }
                             }
 
-                            // ── name / path ──
-                            Text {
+                            // ── name (+ generic name) / path ──
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: isApp ? (modelData.name ?? "?") : modelData.path
-                                color: selected ? theme.green : theme.textDim
-                                font.pixelSize: 13
-                                font.family: theme.font
-                                elide: Text.ElideMiddle
-                                verticalAlignment: Text.AlignVCenter
-                            }
-
-                            // ── matched line preview (content results) ──
-                            Text {
-                                visible: isContent
-                                Layout.maximumWidth: 220
-                                text: (modelData.text ?? "").trim()
-                                color: theme.greenDim
-                                font.pixelSize: 10
-                                font.family: theme.font
-                                elide: Text.ElideRight
+                                spacing: 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: row.isApp ? (row.modelData.name ?? "?") : row.modelData.path.replace(/^\/home\/[^/]+/, "~")
+                                    color: row.selected ? theme.green : theme.mid
+                                    font.pixelSize: 13
+                                    font.family: theme.font
+                                    font.bold: row.selected && row.isApp
+                                    elide: Text.ElideMiddle
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: text !== ""
+                                    text: row.isApp ? (row.modelData.generic ?? "") : (row.isContent ? (row.modelData.text ?? "").trim() : "")
+                                    color: theme.dim
+                                    font.pixelSize: 10
+                                    font.family: theme.font
+                                    elide: Text.ElideRight
+                                }
                             }
 
                             // ── secondary hint (id / line number) ──
                             Text {
-                                visible: isApp ? selected : isContent
-                                text: isApp ? (modelData.id ?? "") : (":" + (modelData.line ?? ""))
-                                color: theme.greenDim
-                                font.pixelSize: 9
+                                visible: row.isApp ? row.selected : row.isContent
+                                text: row.isApp ? (row.modelData.id ?? "") : (":" + (row.modelData.line ?? ""))
+                                color: theme.dim
+                                font.pixelSize: 10
                                 font.family: theme.font
                             }
                         }
 
                         MouseArea {
+                            id: rowMouse
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                root.selIndex = index
-                                if (isApp) root.launchApp(modelData)
-                                else root.openPath(modelData.path)
+                                root.selIndex = row.index
+                                if (row.isApp) root.launchApp(row.modelData)
+                                else root.openPath(row.modelData.path)
                             }
                         }
                     }
@@ -681,54 +744,28 @@ ShellRoot {
                         text: root.mode === "apps"
                             ? "no matching apps"
                             : (root.fileIndexReady ? (root.contentSearching ? "searching…" : "no matching files") : "indexing files…")
-                        color: theme.greenDim
+                        color: theme.dim
                         font.pixelSize: 12
                         font.family: theme.font
                     }
                 }
 
                 // ── footer: hints ──
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: 24
-                    color: theme.bgCard
-
-                    RowLayout {
-                        anchors {
-                            fill: parent
-                            leftMargin: 12
-                            rightMargin: 12
-                        }
-                        spacing: 14
-
-                        Text {
-                            text: root.mode === "apps" ? "↵ launch" : "↵ open"
-                            color: theme.textDim
-                            font.pixelSize: 9
-                            font.family: theme.font
-                        }
-                        Text {
-                            text: "↑↓ move"
-                            color: theme.textDim
-                            font.pixelSize: 9
-                            font.family: theme.font
-                        }
-                        Text {
-                            text: "esc close"
-                            color: theme.textDim
-                            font.pixelSize: 9
-                            font.family: theme.font
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: root.mode === "apps" ? "desktop entries" : "ripgrep + fzf"
-                            color: theme.greenDim
-                            font.pixelSize: 9
+                    spacing: 16
+                    Repeater {
+                        model: [root.mode === "apps" ? "↵ launch" : "↵ open", "↑↓ move", "⇥ " + (root.mode === "apps" ? "files" : "apps"), "esc close"]
+                        delegate: Text {
+                            required property var modelData
+                            text: modelData
+                            color: theme.dim
+                            font.pixelSize: 10
                             font.family: theme.font
                         }
                     }
+                    Item { Layout.fillWidth: true }
+                    Label { text: root.mode === "apps" ? "// desktop entries" : "// ripgrep + fzf" }
                 }
             }
         }

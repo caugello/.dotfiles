@@ -10,8 +10,19 @@ Singleton {
     property real anchorX: -1        // screen x of the clicked bar item's centre (-1 = right-align)
 
     property bool caffeine: false    // idle inhibitor (battery widget)
+    property var trayItem: null      // SystemTrayItem whose menu the "tray" popover shows
 
-    signal glitchLogo()              // ipc: make every bar's launcher glyph scramble now
+    // on-screen display (volume / mic / brightness)
+    property string osdKind: ""      // "volume" | "mic" | "brightness"
+    property real osdValue: 0        // 0..1 (volume may exceed 1)
+    property bool osdMuted: false
+    property real osdAt: 0
+    function osd(kind, value, muted) {
+        osdKind = kind; osdValue = value; osdMuted = muted ?? false; osdAt = Date.now()
+    }
+
+    signal glitchLogo()
+    signal brightnessStep(string step)   // "5%+", "5%-", "40%" — handled by Osd              // ipc: make every bar's launcher glyph scramble now
 
     // a click on the bar item that owns the open popover first clears the
     // focus grab (closing it); swallow the toggle that immediately follows

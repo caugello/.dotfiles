@@ -410,8 +410,9 @@ hl.bind(
 	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
 	{ locked = true, repeating = true }
 )
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
+-- brightness goes through matrix-bar so its OSD shows; falls back to brightnessctl if the bar is down
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar brightness 5%+ || brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("qs -c matrix-bar ipc call matrix-bar brightness 5%- || brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
 
 -- Requires playerctl
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
@@ -497,10 +498,13 @@ local internal = "eDP-1" -- Verify your laptop display name via `hyprctl monitor
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
 local sync_last = 0
-local function sync_monitors()
+-- force: re-assert the rule even if eDP-1 already looks right. Needed on config
+-- (re)load: the reload drops the runtime disable rule and the fallback rule
+-- above re-enables eDP-1, while it still reads as disabled at eval time.
+local function sync_monitors(force)
 	-- debounce: monitor events can storm after a state change; coalesce
 	local now = os.clock()
-	if now - sync_last < 0.3 then return end
+	if not force and now - sync_last < 0.3 then return end
 	sync_last = now
 
 	local external_connected = false
@@ -516,18 +520,18 @@ local function sync_monitors()
 
 	local edp = hl.get_monitor(internal)
 	if external_connected then
-		if edp and edp.enabled then
+		if edp and (force or edp.enabled) then
 			hl.monitor({ output = internal, disabled = true })
 		end
 	else
-		if edp and not edp.enabled then
+		if edp and (force or not edp.enabled) then
 			hl.monitor({ output = internal, disabled = false, mode = "preferred", position = "auto", scale = 2 })
 		end
 	end
 end
 
--- Check immediately on startup/reload
-sync_monitors()
+-- Check immediately on startup/reload (forced: see sync_monitors)
+sync_monitors(true)
 
 -- Re-evaluate whenever a monitor is plugged in or unplugged
 hl.on("monitor.added", sync_monitors)
