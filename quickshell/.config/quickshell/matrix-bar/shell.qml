@@ -3,7 +3,7 @@
 //  Design: "Quickshell bars + widgets" artboard (Matrix Hyprland desktop mockup).
 //  Run with: quickshell -d --config matrix-bar
 //  IPC:      qs -c matrix-bar ipc call matrix-bar toggle <panel>
-//              panels: window clock media system volume bluetooth network battery power notifs
+//              panels: window clock media system volume bluetooth network battery power notifs privacy
 //            qs -c matrix-bar ipc call matrix-bar clipboard            (SUPER+C)
 //            qs -c matrix-bar ipc call matrix-bar glitch | dnd | caffeine
 //            qs -c matrix-bar ipc call matrix-bar brightness 5%+   (shows the OSD)
@@ -80,4 +80,5 @@ ShellRoot {
     NotifPanel {}
     TrayMenu {}
     ClipboardPanel {}
+    PrivacyPanel {}
 }

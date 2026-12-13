@@ -274,6 +274,37 @@ PanelWindow {
             }
         }
 
+        // privacy: red, glowing — only while mic / camera / screen is in use
+        BarItem {
+            id: privItem
+            visible: Privacy.active
+            spacing: 4
+            onClicked: bar.open("privacy", privItem)
+            Rectangle {
+                implicitWidth: privRow.implicitWidth + 12
+                implicitHeight: 20
+                color: Qt.rgba(1, 0, 0.24, 0.12)
+                border.color: Theme.red
+                border.width: 1
+                SequentialAnimation on opacity {
+                    running: privItem.visible
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.55; duration: 900; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
+                }
+                Row {
+                    id: privRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Icon { visible: Privacy.micActive; name: "mic"; size: 13; color: Theme.red }
+                    Icon { visible: Privacy.camActive; name: "cam"; size: 13; color: Theme.red }
+                    Icon { visible: Privacy.screenActive; name: "screen"; size: 13; color: Theme.red }
+                }
+                layer.enabled: true
+                layer.effect: Glow { tint: Theme.red; shadowBlur: 0.6 }
+            }
+        }
+
         // system cluster → system widget
         BarItem {
             id: sysItem
