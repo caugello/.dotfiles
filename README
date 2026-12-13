@@ -73,8 +73,19 @@ template matrix-bar/config.example.json:
 
 ### matrix-launcher
 
-SUPER+D / SUPER+Space. apps (desktop entries) and files (ripgrep + fzf,
-content search). tab switches mode.
+SUPER+D / SUPER+Space. tab switches mode.
+
+    apps   desktop entries; name / word / initials / description match,
+           frequently launched first (~/.local/state/matrix-launcher/usage.json)
+    files  fzf over an index of ~, ~/.config, ~/.dotfiles, ~/.local/bin
+           (scripts/index-files.sh, rebuilt on every open, ~40 ms) + ripgrep
+           content hits once you pause typing (3+ chars)
+
+nothing heavy runs on the UI thread: searches are async, superseded ones are
+killed, output is capped, and the list keeps the old results until new land.
+
+    qs -c matrix-launcher ipc call matrix-launcher search <text>   # open prefilled
+    qs -c matrix-launcher ipc call matrix-launcher find <text>     # same, files mode
 
 ### matrix-lock
 
