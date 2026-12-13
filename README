@@ -198,6 +198,17 @@ the theme is selected through gsettings (bootstrap.sh sets gtk-theme, icons,
 fonts). never set GTK_THEME: when it is set at all, even empty, libadwaita
 ignores the user stylesheet.
 
+## background (mpvpaper)
+
+hypr/scripts/gen-matrix-video.py renders ~/.local/share/wallpapers/matrix-rain-loop.mp4
+(not tracked; ~1 min): three depth layers of mirrored katakana with glowing
+heads, the bar's mirrored ク breathing in the centre, and now and then a drop
+spelling one of your words ($USER, hostname, ~/Dev project names, read at
+render time). 1720x720 @ 10 fps H.264, seamless 40 s loop (last frame = first).
+
+    python3 hypr/.config/hypr/scripts/gen-matrix-video.py
+    PREVIEW=/tmp/still.png python3 hypr/.config/hypr/scripts/gen-matrix-video.py
+
 ## boot splash (plymouth)
 
 system/usr/share/plymouth/themes/matrix: full-screen code rain (each column
