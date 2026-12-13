@@ -52,10 +52,14 @@ hl.on("hyprland.start", function()
 	-- hl.exec_cmd("waybar & hyprpaper & firefox")
 	-- living background: the machine dreams in katakana (follows whichever monitor is active)
 	hl.exec_cmd("mpvpaper -f -p -s -o 'no-audio --loop --hwdec=no --panscan=1' ALL ~/.local/share/wallpapers/matrix-rain-loop.mp4 || swaybg -m fill -i ~/.config/hypr/wallpapers/macdora-crt.png")
-	-- bar: noctalia shell (bar + launcher + control center + notifications in one).
-	-- history: ashell 0.11 (config bugs) -> waybar 0.15 (clean, kept at ~/.config/waybar/) -> noctalia 5.4.1
-	hl.exec_cmd("noctalia -d")
-	-- dunst disabled: noctalia has its own notification daemon (org.freedesktop.Notifications)
+	-- bar: matrix-bar (quickshell) — workspaces/clock/volume/battery/media popovers.
+	-- history: ashell 0.11 (config bugs) -> waybar 0.15 (clean, kept at ~/.config/waybar/) -> noctalia 5.4.1 -> matrix-bar
+	hl.exec_cmd("quickshell -d --config matrix-bar")
+	-- launcher: matrix-launcher (quickshell) — resident, toggled via IPC on SUPER+D
+	hl.exec_cmd("quickshell -d --config matrix-launcher")
+	-- clipboard history daemon (replaces noctalia clipboard widget)
+	hl.exec_cmd("bash -c 'wl-paste --watch cliphist store' 2>/dev/null")
+	-- notifications: no daemon yet (noctalia's is gone); matrix-bar has none.
 	-- hl.exec_cmd("dunst")
 end)
 
@@ -190,7 +194,7 @@ hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "a
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
 
 -- Ref https://wiki.hypr.land/configuring/core/rules/workspace-rules/
--- workspaces are dynamic: only show ones with windows (noctalia hide_when_empty handles the bar)
+-- workspaces are dynamic: only show ones with windows (matrix-bar shows all; empty ones just idle)
 -- "Smart gaps" / "No gaps when only"
 -- uncomment all if you wish to use that.
 -- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
@@ -299,15 +303,16 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 -- Apps
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
--- app launcher: noctalia panel (was hyprlauncher)
-hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher"))
-hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher"))
+-- app launcher: matrix-launcher (quickshell). Toggle via IPC so repeated
+-- presses open/close the same resident instance instead of spawning new ones.
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matrix-launcher toggle"))
+hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs -c matrix-launcher ipc call matrix-launcher toggle"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
--- noctalia widgets
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("noctalia msg panel-toggle clipboard"))       -- clipboard history
-hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /emo"))  -- emoji picker
-hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("noctalia msg panel-toggle control-center")) -- control center
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("noctalia msg panel-toggle session"))        -- power/session menu
+-- widgets (noctalia removed; equivalents below)
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("bash -c 'cliphist list | wofi --dmenu | cliphist decode | wl-copy'"))  -- clipboard history
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("wofi --show run"))   -- emoji picker gone; run prompt instead
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("wofi --show run"))   -- control center gone; run prompt instead
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("wofi --show run"))   -- session menu gone; use the bar's ⏻ popover (TODO: wire IPC)
 
 -- Window actions
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
@@ -318,7 +323,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + O", hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Session
-hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("noctalia msg session lock")) -- lock screen
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("hyprlock")) -- lock screen
 hl.bind(
 	mainMod .. " + SHIFT + Escape",
 	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'")
@@ -462,6 +467,21 @@ hl.window_rule({
 
 	move = "20 monitor_h-120",
 	float = true,
+})
+
+-- matrix-launcher: floating, centered, always on top, no border/shadow glow issues
+hl.window_rule({
+	name = "matrix-launcher",
+	match = { class = "org.quickshell", title = "matrix-launcher" },
+
+	float = true,
+	pin = true,
+	center = true,
+	size = "640 440",
+	decorate = false,
+	no_blur = true,
+	stay_focused = true,
+	no_initial_focus = false,
 })
 
 local internal = "eDP-1" -- Verify your laptop display name via `hyprctl monitors`

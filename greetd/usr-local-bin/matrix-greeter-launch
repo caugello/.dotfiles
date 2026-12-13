@@ -1,0 +1,51 @@
+#!/bin/sh
+# Launch the matrix greeter (quickshell under cage).
+# Fail-safe: if the greeter exits without creating a greetd session,
+# fall back to a plain tty login prompt on this VT so the box is never
+# left with a black screen.
+#
+# NOTE: greetd runs this as user "greetd" with HOME=/var/empty, so:
+#   - the log must go somewhere world-writable (not /var/log)
+#   - quickshell's config dir must be pointed at the real home explicitly
+# The greeter config lives in the repo of the user who owns it. We find
+# that user by locating a quickshell "matrix-greeter" config under a
+# normal user's ~/.config (skip system/root accounts).
+# Override the discovery with:  MATRIX_GREETER_USER=someone
+QS_USER="${MATRIX_GREETER_USER:-}"
+if [ -z "$QS_USER" ]; then
+    # first non-system account (uid >= 1000) with a matrix-greeter config
+    QS_USER="$(awk -F: '$3 >= 1000 && $3 < 65534 { print $1 }' /etc/passwd \
+        | while read -r u; do
+            h="$(getent passwd "$u" | cut -d: -f6)"
+            [ -d "$h/.config/quickshell/matrix-greeter" ] && { echo "$u"; break; }
+          done)"
+fi
+QS_HOME="$(getent passwd "$QS_USER" 2>/dev/null | cut -d: -f6)"
+[ -n "$QS_HOME" ] || QS_HOME="/home/$QS_USER"
+
+# CRITICAL: greetd runs us as user "greetd", so quickshell would inherit
+# USER=greetd/LOGNAME=greetd and the greeter would try to log in the greetd
+# system account (PAM: "authentication failure ... user=greetd"). Export the
+# real owner so the greeter prefills the right login name.
+export MATRIX_GREETER_USER="$QS_USER"
+
+# The greeter config must be readable by the greetd user (home is 700).
+# Grant traverse+read via ACL if missing (idempotent; best-effort).
+if [ -d "$QS_HOME/.config/quickshell/matrix-greeter" ]; then
+    setfacl -m u:greetd:rx "$QS_HOME" "$QS_HOME/.config" 2>/dev/null || true
+    setfacl -m d:u:greetd:rx "$QS_HOME" "$QS_HOME/.config" 2>/dev/null || true
+fi
+
+LOG=/tmp/matrix-greeter-launch.log
+
+cage -d -- env XDG_CONFIG_HOME="$QS_HOME/.config" \
+    quickshell --config matrix-greeter >>"$LOG" 2>&1
+rc=$?
+echo "[$(date)] greeter exited rc=$rc" >>"$LOG"
+
+# If we get here, the greeter exited without a session (greetd will
+# otherwise just die). Give the user a console login on this VT.
+if [ "$rc" -ne 0 ]; then
+    exec /sbin/agetty --noclear --keep-baud 115200,38400,9600 1 linux
+fi
+exit "$rc"
