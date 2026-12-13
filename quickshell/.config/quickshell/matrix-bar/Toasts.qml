@@ -8,7 +8,7 @@ import Quickshell.Services.Notifications
 // Incoming notifications, stacked top-right under the bar on the focused screen.
 PanelWindow {
     id: toasts
-    visible: Notifs.toasts.length > 0 && Ui.openPanel !== "notifs"
+    visible: Notifs.toasts.length > 0 && Ui.openPanel === ""     // step aside while any widget is open
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     WlrLayershell.layer: WlrLayer.Overlay
