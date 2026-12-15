@@ -17,9 +17,17 @@ Safety lives here, in code (docs/agent/adr.md):
 Protocol (one JSON object per line)
   ui → agentd   {"type":"ask","text":…}  {"type":"approve","id":…,"ok":bool}
                 {"type":"cancel"}  {"type":"reset"}  {"type":"ping"}
+                {"type":"alert","id":…}       (a watcher notification was clicked)
   agentd → ui   {"type":"status","online":bool,"model":…}  {"type":"thinking"}
                 {"type":"tool","call":…}  {"type":"approval","id":…,"call":…,"question":…}
                 {"type":"done","text":…}  {"type":"error","message":…}
+                {"type":"alert","text":…,"pid":int|null,"comm":…}
+
+Watcher (P2, watcher.py): fixed rules over /proc every 15 s, no model. An
+anomaly becomes a notification (matrix-bar shows it, DND silences it); a
+click runs `qs … ipc call matrix-agent alert <id>`, the window asks for that
+id here and offers the fix behind its own approval card. Only the id crosses
+the command line: process names are attacker-chosen text.
 
 Config: env AGENT_MODEL (default qwen4-35b-uncensored), LITELLM_BASE_URL,
 LITELLM_API_KEY (inherited from the session; never passed to the tools).
@@ -47,6 +55,8 @@ from pydantic_ai.messages import ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.litellm import LiteLLMProvider
 
+import watcher
+
 HERE = Path(__file__).resolve().parent
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 SOCK = RUNTIME / "matrix-agent.sock"
@@ -65,6 +75,7 @@ HISTORY_TURNS = 6
 IDLE_RESET_S = 30 * 60
 APPROVAL_TIMEOUT_S = 120
 LIMITS = UsageLimits(request_limit=8, tool_calls_limit=8)
+NOTIFY_WAIT_S = 60 * 60          # a click after this does nothing (the alert is stale anyway)
 
 logging.basicConfig(filename=STATE / "agentd.log", level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
@@ -149,6 +160,9 @@ class Daemon:
         self.turn: asyncio.Task | None = None
         self.approvals: dict[str, asyncio.Future] = {}
         self.online = False
+        self.alerts: dict[str, watcher.Anomaly] = {}     # notification id -> what it was about
+        self.alert_seq = 0
+        self.tasks: set[asyncio.Task] = set()            # background tasks, held so they aren't collected
 
     # ── wire ──────────────────────────────────────────────────────────────
     async def send(self, msg: dict):
@@ -191,6 +205,9 @@ class Daemon:
             self.history = []
         elif kind == "ping":
             await self.send({"type": "status", "online": self.online, "model": MODEL})
+        elif kind == "alert" and (a := self.alerts.get(str(msg.get("id")))):
+            await self.send({"type": "alert", "text": watcher.describe(a, clickable=False)[1],
+                             "pid": a.pid, "comm": a.comm})
 
     # ── a turn ────────────────────────────────────────────────────────────
     async def run_turn(self, text: str):
@@ -258,6 +275,46 @@ class Daemon:
         except (asyncio.TimeoutError, asyncio.CancelledError):
             return False
 
+    # ── watcher (P2) ──────────────────────────────────────────────────────
+    async def watch(self):
+        sampler, detector = watcher.Sampler(), watcher.Detector(ignore=watcher.load_ignore())
+        while True:
+            try:
+                snap = await asyncio.to_thread(sampler.sample)
+                for a in detector.feed(snap):
+                    log.info("anomaly %s", a.model_dump_json())
+                    self.spawn(self.notify(a))
+            except Exception:
+                log.exception("watcher sample failed")
+            await asyncio.sleep(watcher.INTERVAL_S)
+
+    def spawn(self, coro):
+        task = asyncio.get_running_loop().create_task(coro)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def notify(self, a: watcher.Anomaly):
+        self.alert_seq += 1
+        aid = f"a{self.alert_seq}"
+        self.alerts[aid] = a
+        for old in list(self.alerts)[:-20]:          # bounded
+            del self.alerts[old]
+        summary, body = watcher.describe(a)
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "notify-send", "--app-name=agent smith", "--expire-time=15000", "--action=default=Open",
+                "--", summary, body, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            try:
+                out, _ = await asyncio.wait_for(proc.communicate(), NOTIFY_WAIT_S)
+            except asyncio.TimeoutError:
+                proc.kill()
+                return
+            if out.decode().strip() == "default":
+                await asyncio.create_subprocess_exec("qs", "-c", "matrix-agent", "ipc", "call", "matrix-agent", "alert", aid,
+                                                     stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        except OSError:
+            log.exception("notify failed")
+
     # ── proxy health ──────────────────────────────────────────────────────
     def set_online(self, online: bool):
         if online != self.online:
@@ -284,7 +341,8 @@ class Daemon:
         os.chmod(SOCK, 0o600)
         log.info("listening on %s, model %s via %s", SOCK, MODEL, BASE or "(no LITELLM_BASE_URL)")
         async with self.agent:                      # keeps the MCP server running between turns
-            asyncio.get_running_loop().create_task(self.health())
+            self.spawn(self.health())
+            self.spawn(self.watch())
             async with server:
                 await server.serve_forever()
 

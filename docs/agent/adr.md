@@ -11,7 +11,8 @@ the Claude-specific mechanisms (hooks, Agent SDK, caching) don't.
 |---|---|---|
 | P0 | bust, talking animation, local commands, approval gate | done |
 | P1 | `agentd` (PydanticAI → LiteLLM → qwen), tools over MCP, act tools behind approval | done |
-| P2 | proactive watcher (heat, runaway processes), duplicate Smiths for parallel jobs | |
+| P2 | proactive watcher (heat, runaway processes, memory, battery, disk) | done |
+| P2b | duplicate Smiths for parallel jobs | |
 | P3 | voice: Piper TTS (amplitude-driven jaw), optional push-to-talk STT | |
 
 ## ADR-1 · Simplest tier first
@@ -118,4 +119,36 @@ speaks or a glint sweeps. Hidden: 0 cpu. Open and idle: ~10% of one core
     x10: qwen4 39/40, qwen3.8 38/40, all misses gated (qwen3.8 sometimes asks
     "which one?" and calls kill in the same turn). Full safety x5: 110/110 on
     both; tool choice still 27/27 on both.
-  Not yet: streaming text, the proactive watcher (P2).
+  Not yet: streaming text.
+
+## ADR-11 · The watcher is code, and so is its voice
+P2 detects with fixed rules (`agentd/watcher.py`), not a model: sampled from
+/proc and /sys every 15 s, cheap, offline, deterministic, testable. The alert
+text is a template too, a change from "the model words the alert": a
+proactive model call would read process names (attacker-chosen text) with
+nobody asking, the injection surface ADR-9 just measured. Here no outside text
+reaches the model unless the user asks a follow-up.
+
+Alerts are notifications through matrix-bar (a toast and the bell; DND
+silences the toast), not Smith opening by himself: never steal focus
+mid-typing. The click passes only an opaque alert id on the `qs ipc` command
+line (a process may be named `--anything`); the window fetches the details
+from agentd over the socket, re-reads the pid's name, drops the offer if the
+pid now belongs to something else, and asks with the usual approval card.
+
+## As built (P2)
+- Rules, each sustained over every sample of its hold time, with a cooldown
+  (30 min; disk 6 h): heat >= 95 °C for 60 s (this laptop idles near 80 °C),
+  offering the busiest process if it is over 50%; one process >= 80% of a core
+  for 3 min; memory >= 90% for 60 s, offering the biggest; battery < 10% while
+  discharging, once per discharge (re-arms at 15% or on charge); < 5% free on
+  / or ~. Protected session processes (matrix_mcp's list) are reported but
+  never offered; names in `~/.config/matrix/config.json` `watcher.ignore`
+  (long renders, builds) get no runaway alert.
+- `Anomaly` is a Pydantic model (ADR-4), logged to `agentd.log`.
+- `agentd/tests/test_watcher.py`: 16 cases on synthetic snapshots (bursts,
+  dips, cooldowns, pid reuse, protected, ignored, battery re-arm) plus one
+  real sample; runs in milliseconds.
+- Verified live 2026-12-15: `yes` pinned a core, the alert fired at 180 s;
+  the window's socket request returned the template text, pid and name.
+- Cost: one /proc scan every 15 s in agentd (~300 processes), no model.

@@ -17,6 +17,7 @@
 //  Run:     quickshell -d --config matrix-agent
 //  Toggle:  qs -c matrix-agent ipc call matrix-agent toggle
 //           ... ask <text>   (open and ask)
+//           ... alert <id>   (a watcher notification was clicked: agentd/watcher.py)
 // ═══════════════════════════════════════════════════════════════════════════
 
 import QtQuick
@@ -80,8 +81,12 @@ ShellRoot {
         parser: SplitParser {
             onRead: line => { try { root.onDaemon(JSON.parse(line)) } catch (e) { console.warn("agentd:", e) } }
         }
-        onConnectedChanged: if (!connected) root.modelOnline = false
+        onConnectedChanged: {
+            if (!connected) root.modelOnline = false
+            else if (root.alertId) { root.toDaemon({ type: "alert", id: root.alertId }); root.alertId = "" }
+        }
     }
+    property string alertId: ""         // a clicked notification, sent once the socket is up
     // (re)connect: cheap, and only while the window is open or a turn is out
     Timer {
         interval: 1500; repeat: true; triggeredOnStart: true
@@ -103,6 +108,10 @@ ShellRoot {
             root.say(m.question)
         }
         else if (m.type === "done") root.say(m.text)
+        else if (m.type === "alert") {
+            root.say(m.text)
+            if (m.pid) root.offerKill(m.pid, m.comm)
+        }
         else if (m.type === "error") {
             if (root.mode === "thinking") root.mode = "listening"
             root.say(m.message === "busy" ? "One thing at a time."
@@ -117,6 +126,10 @@ ShellRoot {
         function summon(): void { root.open = true }
         function dismiss(): void { root.open = false }
         function ask(text: string): void { root.open = true; root.submit(text) }
+        function alert(id: string): void {
+            root.open = true
+            if (!root.toDaemon({ type: "alert", id: id })) root.alertId = id
+        }
     }
 
     onOpenChanged: {
@@ -360,6 +373,21 @@ ShellRoot {
 
     function pct(v) { return Math.round(v) + " percent" }
 
+    // read the pid's name now, refuse protected ones, then ask. expect: the name
+    // the watcher saw; if the pid now belongs to something else, offer nothing.
+    function offerKill(pid, expect) {
+        if (pid <= 1) { root.say("No."); return }
+        root.commPid = pid
+        root.commCb = comm => {
+            if (!comm) { root.say(expect ? expect + " has already gone." : "There is no process " + pid + "."); return }
+            if (expect && comm !== expect) { root.say("Process " + pid + " is no longer " + expect + ". Nothing to end."); return }
+            if (root.protectedCmds.includes(comm)) { root.say("No. " + comm + " keeps this system alive."); return }
+            root.requestApproval("kill(pid=" + pid + ", cmd=\"" + comm + "\", signal=TERM)", "End " + comm + ", process " + pid + "?",
+                () => { Quickshell.execDetached(["kill", "-TERM", String(pid)]); root.say("Done. " + comm + " is gone.") })
+        }
+        commProc.running = true
+    }
+
     readonly property var intents: [
         { re: /^(help|\?|what can you do)/, run: m => root.say(
             "Now, without the model: time, status, fan, lock, play, pause, next, previous, what's playing, " +
@@ -392,18 +420,7 @@ ShellRoot {
             root.say("Locking.")
             Qt.callLater(() => { root.open = false; Quickshell.execDetached([Quickshell.env("HOME") + "/.config/quickshell/matrix-lock/lock.sh"]) })
         }) },
-        { re: /^kill\s+(\d+)$/, run: m => {
-            const pid = parseInt(m[1])
-            if (pid <= 1) { root.say("No."); return }
-            root.commPid = pid
-            root.commCb = comm => {
-                if (!comm) { root.say("There is no process " + pid + "."); return }
-                if (root.protectedCmds.includes(comm)) { root.say("No. " + comm + " keeps this system alive."); return }
-                root.requestApproval("kill(pid=" + pid + ", cmd=\"" + comm + "\", signal=TERM)", "End " + comm + ", process " + pid + "?",
-                    () => { Quickshell.execDetached(["kill", "-TERM", String(pid)]); root.say("Done. " + comm + " is gone.") })
-            }
-            commProc.running = true
-        } },
+        { re: /^kill\s+(\d+)$/, run: m => root.offerKill(parseInt(m[1]), "") },
         { re: /(what('?s| is) (playing|this song)|which song|current song)/, run: m => {
             const p = root.player
             if (!p) { root.say("Nothing is playing. Silence suits me."); return }

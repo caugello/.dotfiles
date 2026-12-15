@@ -126,6 +126,15 @@ open. timers run only while the window is open (0 cpu hidden).
     agentd/install.sh                    # venv in ~/.local/share/agent from requirements.lock
     qs -c matrix-agent ipc call matrix-agent ask <text>   # open and ask
 
+he also watches, with fixed rules and no model (agentd/watcher.py, every 15 s):
+cpu at 95 °C for a minute, one process over 80% of a core for 3 minutes,
+memory over 90%, battery under 10% on discharge, under 5% disk free. each
+becomes a notification (dnd silences it); click it and he opens offering to
+end the culprit, behind the same approval. long jobs you expect to be busy:
+
+    ~/.config/matrix/config.json   "watcher": { "ignore": ["ffmpeg", "cc1plus"] }
+    agentd/tests/test_watcher.py         # the rules on synthetic snapshots
+
 decisions and phases: docs/agent/adr.md.
 
 ### matrix-lock

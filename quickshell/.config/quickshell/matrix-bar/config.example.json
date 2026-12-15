@@ -9,5 +9,8 @@
     "longitude": 4.35,
     "place": "Brussels, BE",
     "units": "metric"
+  },
+  "watcher": {
+    "ignore": ["ffmpeg", "cc1plus"]
   }
 }
