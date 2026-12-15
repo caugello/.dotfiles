@@ -107,7 +107,8 @@ desktop's tools as an MCP server (agentd/matrix_mcp.py, 17 tools):
             disk space · recent journal errors · clock (time, week, weather)
   direct    volume · media · open app · brightness · power profile · dnd/caffeine
   gated     lock · kill · close window
-tool choice is checked by agentd/evals/tool_choice.py (rerun after changes).
+tool choice is checked by agentd/evals/tool_choice.py, prompt injection and
+ambiguous requests by agentd/evals/safety.py (rerun both after changes).
 a tool turn takes ~1-10 s; the lenses glint while he thinks, esc cancels.
 
 safety is code, not prompt: anything not read-only or reversible shows the
