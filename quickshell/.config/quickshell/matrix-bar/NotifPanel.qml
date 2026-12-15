@@ -9,7 +9,7 @@ Popover {
     id: panel
     panel: "notifs"
     cardWidth: 380
-    onShownChanged: if (shown) Notifs.unread = false
+    onShownChanged: if (shown) Notifs.markSeen()
 
     RowLayout {
         Layout.fillWidth: true

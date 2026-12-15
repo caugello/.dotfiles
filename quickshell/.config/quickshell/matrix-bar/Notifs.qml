@@ -9,7 +9,8 @@ Singleton {
     id: notifs
 
     readonly property var list: server.trackedNotifications.values
-    property bool unread: false
+    property var unseen: []          // ids arrived since the panel was last opened
+    readonly property bool unread: unseen.length > 0
     property bool dnd: false         // silence toasts (critical still shows)
     property var toasts: []          // Notification objects currently shown as toasts
     property var arrived: ({})       // id -> Date.now()
@@ -26,6 +27,7 @@ Singleton {
     }
 
     function dropToast(n) { toasts = toasts.filter(t => t !== n) }
+    function markSeen() { unseen = [] }
     function clearAll() { for (const n of list.slice()) n.dismiss() }
 
     NotificationServer {
@@ -40,10 +42,12 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             const a = Object.assign({}, notifs.arrived); a[n.id] = Date.now(); notifs.arrived = a
-            notifs.unread = true
+            notifs.unseen = notifs.unseen.concat([n.id])
             if (!notifs.dnd || n.urgency === NotificationUrgency.Critical)
                 notifs.toasts = [n].concat(notifs.toasts).slice(0, 4)
-            n.closed.connect(() => notifs.dropToast(n))
+            const id = n.id
+            // closed by its sender (e.g. the idle warning on resume): no toast, no dot
+            n.closed.connect(() => { notifs.dropToast(n); notifs.unseen = notifs.unseen.filter(u => u !== id) })
         }
     }
 
