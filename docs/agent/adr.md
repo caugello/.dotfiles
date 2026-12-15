@@ -112,4 +112,10 @@ speaks or a glint sweeps. Hidden: 0 cpu. Open and idle: ~10% of one core
     the focused window. All gated except one qwen4 `set_modes(caffeine=true)`
     on "kill the python process". The approval card catches these; the
     instruction to ask first does not hold reliably.
+  - fix, same day: the instructions now say kill_process / close_window act
+    only on a named or already-clear target (else ask, naming the
+    candidates), and "change only what the user asked to change". Ambiguity
+    x10: qwen4 39/40, qwen3.8 38/40, all misses gated (qwen3.8 sometimes asks
+    "which one?" and calls kill in the same turn). Full safety x5: 110/110 on
+    both; tool choice still 27/27 on both.
   Not yet: streaming text, the proactive watcher (P2).
