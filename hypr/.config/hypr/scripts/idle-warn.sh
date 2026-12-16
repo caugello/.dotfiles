@@ -16,8 +16,7 @@ show)
 hide)
     id=$(cat "$id_file" 2>/dev/null) || exit 0
     rm -f "$id_file"
-    [[ $id =~ ^[0-9]+$ ]] && gdbus call --session --dest org.freedesktop.Notifications \
-        --object-path /org/freedesktop/Notifications \
-        --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null
+    # not D-Bus CloseNotification: Quickshell's server answers it but does nothing
+    [[ $id =~ ^[0-9]+$ ]] && qs -c matrix-bar ipc call matrix-bar withdraw "$id" >/dev/null 2>&1
     ;;
 esac

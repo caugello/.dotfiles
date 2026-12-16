@@ -36,6 +36,13 @@ ShellRoot {
         function setDnd(on: bool): void { Notifs.dnd = on }
         function setCaffeine(on: bool): void { Ui.caffeine = on }
         function modes(): string { return JSON.stringify({ dnd: Notifs.dnd, caffeine: Ui.caffeine }) }
+        // close one notification by id: Quickshell's server has no D-Bus
+        // CloseNotification, so senders withdraw through here (idle-warn.sh)
+        function withdraw(id: int): bool {
+            const n = Notifs.list.find(x => x.id === id)
+            if (n) n.dismiss()
+            return !!n
+        }
         function brightness(step: string): void { Ui.brightnessStep(step) }
         // centred on the focused screen (keyboard-driven popover)
         function clipboard(): void {
