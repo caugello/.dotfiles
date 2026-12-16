@@ -21,7 +21,7 @@ Protocol (one JSON object per line)
   agentd → ui   {"type":"status","online":bool,"model":…}  {"type":"thinking"}
                 {"type":"tool","call":…}  {"type":"approval","id":…,"call":…,"question":…}
                 {"type":"done","text":…}  {"type":"error","message":…}
-                {"type":"alert","text":…,"pid":int|null,"comm":…}
+                {"type":"alert","text":…,"pid":int|null,"comm":…,"name":…}
 
 Watcher (P2, watcher.py): fixed rules over /proc every 15 s, no model. An
 anomaly becomes a notification (matrix-bar shows it, DND silences it); a
@@ -207,7 +207,7 @@ class Daemon:
             await self.send({"type": "status", "online": self.online, "model": MODEL})
         elif kind == "alert" and (a := self.alerts.get(str(msg.get("id")))):
             await self.send({"type": "alert", "text": watcher.describe(a, clickable=False)[1],
-                             "pid": a.pid, "comm": a.comm})
+                             "pid": a.pid, "comm": a.comm, "name": a.name})
 
     # ── a turn ────────────────────────────────────────────────────────────
     async def run_turn(self, text: str):

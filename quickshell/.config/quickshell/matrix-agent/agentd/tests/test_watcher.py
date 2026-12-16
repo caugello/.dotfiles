@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from watcher import COOLDOWN_S, INTERVAL_S, Detector, Proc, Sampler, Snapshot, describe   # noqa: E402
+from watcher import COOLDOWN_S, INTERVAL_S, Detector, Proc, Sampler, Snapshot, describe, display_name   # noqa: E402
 
 IDLE = [Proc(1730, "Hyprland", 4.0, 300), Proc(2412, "firefox", 12.0, 2100)]
 
@@ -128,6 +128,31 @@ def test_disk_low_fires_once_per_cooldown():
     disks = {"/": (40.0, 180.0), "/home/u": (3.2, 14.0)}
     out = [a for a in run(detector(), 3600, disks=disks) if a.kind == "disk"]
     assert len(out) == 1 and "/home/u" in out[0].detail and "14 GB" in describe(out[0])[1]
+
+
+def test_texts_name_the_process_never_the_pid():
+    d = detector()
+    heat = [a for a in run(d, 90, temp=96, procs=HOG) if a.kind == "heat"][0]
+    run_ = [a for a in run(d, 200, procs=HOG) if a.kind == "runaway"][0]
+    mem = [a for a in run(detector(), 90, mem=93, procs=[Proc(6001, "Isolated Web Co", 30.0, 9000, name="firefox")])
+           if a.kind == "memory"][0]
+    for a in (heat, run_, mem):
+        summary, body = describe(a)
+        assert "4199" not in summary + body and "6001" not in summary + body, body
+        assert a.comm in ("stress-ng", "Isolated Web Co")          # the window still checks the kernel name
+    assert describe(run_)[0] == "stress-ng is running away"
+    assert "firefox holds 8.8 GB" in describe(mem)[1] and "end firefox" in describe(mem)[1]
+
+
+def test_display_name():
+    assert display_name("python3", ["python3", "-u", "/home/u/ml/train.py", "--epochs", "3"]) == "train.py"
+    assert display_name("python3", ["python3", "-m", "http.server"]) == "http.server"
+    assert display_name("python3", ["python3", "-c", "while 1: pass"]) == "python3"
+    assert display_name("bash", ["bash", "./backup.sh"]) == "backup.sh"
+    assert display_name("Isolated Web Co", ["/usr/lib64/firefox/firefox", "-contentproc"], "/usr/lib64/firefox/firefox") == "firefox"
+    assert display_name("Isolated Web Co", ["/usr/lib64/firefox/firefox"]) == "firefox"     # exe unreadable
+    assert display_name("stress-ng", ["stress-ng", "--cpu", "4"]) == "stress-ng"
+    assert display_name("node", ["node"]) == "node"
 
 
 def test_sampler_reads_this_machine():

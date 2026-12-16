@@ -110,7 +110,7 @@ ShellRoot {
         else if (m.type === "done") root.say(m.text)
         else if (m.type === "alert") {
             root.say(m.text)
-            if (m.pid) root.offerKill(m.pid, m.comm)
+            if (m.pid) root.offerKill(m.pid, m.comm, m.name)
         }
         else if (m.type === "error") {
             if (root.mode === "thinking") root.mode = "listening"
@@ -375,15 +375,19 @@ ShellRoot {
 
     // read the pid's name now, refuse protected ones, then ask. expect: the name
     // the watcher saw; if the pid now belongs to something else, offer nothing.
-    function offerKill(pid, expect) {
+    // label: what to call it in speech (the watcher's readable name); the card
+    // still shows the exact call, pid and kernel name.
+    function offerKill(pid, expect, label) {
         if (pid <= 1) { root.say("No."); return }
         root.commPid = pid
         root.commCb = comm => {
-            if (!comm) { root.say(expect ? expect + " has already gone." : "There is no process " + pid + "."); return }
-            if (expect && comm !== expect) { root.say("Process " + pid + " is no longer " + expect + ". Nothing to end."); return }
+            const who = label || comm
+            if (!comm) { root.say(expect ? (label || expect) + " has already gone." : "There is no process " + pid + "."); return }
+            if (expect && comm !== expect) { root.say((label || expect) + " has already gone. Nothing to end."); return }
             if (root.protectedCmds.includes(comm)) { root.say("No. " + comm + " keeps this system alive."); return }
-            root.requestApproval("kill(pid=" + pid + ", cmd=\"" + comm + "\", signal=TERM)", "End " + comm + ", process " + pid + "?",
-                () => { Quickshell.execDetached(["kill", "-TERM", String(pid)]); root.say("Done. " + comm + " is gone.") })
+            root.requestApproval("kill(pid=" + pid + ", cmd=\"" + comm + "\", signal=TERM)",
+                label ? "End " + who + "?" : "End " + comm + ", process " + pid + "?",
+                () => { Quickshell.execDetached(["kill", "-TERM", String(pid)]); root.say("Done. " + who + " is gone.") })
         }
         commProc.running = true
     }
@@ -420,7 +424,7 @@ ShellRoot {
             root.say("Locking.")
             Qt.callLater(() => { root.open = false; Quickshell.execDetached([Quickshell.env("HOME") + "/.config/quickshell/matrix-lock/lock.sh"]) })
         }) },
-        { re: /^kill\s+(\d+)$/, run: m => root.offerKill(parseInt(m[1]), "") },
+        { re: /^kill\s+(\d+)$/, run: m => root.offerKill(parseInt(m[1]), "", "") },
         { re: /(what('?s| is) (playing|this song)|which song|current song)/, run: m => {
             const p = root.player
             if (!p) { root.say("Nothing is playing. Silence suits me."); return }

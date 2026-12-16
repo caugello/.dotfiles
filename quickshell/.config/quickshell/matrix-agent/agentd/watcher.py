@@ -45,16 +45,47 @@ class Anomaly(BaseModel):
     value: float                 # °C, % of a core, % used, % battery, % free
     since_s: int = 0             # how long it has held
     pid: int | None = None       # the process to offer ending (None: nothing to offer)
-    comm: str | None = None
+    comm: str | None = None      # kernel name, for the window's pid-reuse check
+    name: str | None = None      # what the text calls it (no pids: people read names)
     detail: str = ""             # e.g. the mount point, the process's memory
 
 
 @dataclass
 class Proc:
     pid: int
-    comm: str
+    comm: str                    # the kernel's name (15 chars max): what the window re-checks
     cpu: float                   # % of one core over the last interval
     rss_mb: int
+    name: str = ""               # readable name for people (display_name), "" = comm
+
+    @property
+    def label(self) -> str:
+        return self.name or self.comm
+
+
+INTERPRETERS = {"python", "python2", "python3", "node", "bun", "deno", "bash", "sh", "zsh", "dash", "perl", "ruby"}
+
+
+def display_name(comm: str, argv: list[str], exe: str = "") -> str:
+    """what a person calls the process: the script for an interpreter
+    (python3 train.py -> train.py), the program for a truncated kernel name
+    (Isolated Web Co -> firefox), else the kernel's name"""
+    base = lambda p: p.rstrip("/").rsplit("/", 1)[-1]
+    if comm in INTERPRETERS or comm.startswith("python3."):
+        args = iter(argv[1:])
+        for a in args:
+            if a == "-m":
+                return next(args, comm)
+            if a == "-c":
+                return comm
+            if not a.startswith("-"):
+                return base(a)
+        return comm
+    if len(comm) == 15:                          # TASK_COMM_LEN: the kernel cut it
+        for p in (exe, argv[0] if argv else ""):
+            if p and base(p):
+                return base(p)
+    return comm
 
 
 @dataclass
@@ -100,6 +131,10 @@ class Detector:
     def _offer(self, p: Proc | None) -> tuple[int | None, str | None]:
         return (p.pid, p.comm) if p and p.comm not in self.no_offer else (None, None)
 
+    @staticmethod
+    def _named(p: Proc | None) -> str | None:
+        return p.label if p else None
+
     def feed(self, s: Snapshot) -> list[Anomaly]:
         out: list[Anomaly] = []
         busiest = max(s.procs, key=lambda p: p.cpu, default=None)
@@ -107,20 +142,21 @@ class Detector:
         held = self._held("heat", s.temp >= HEAT_C, s.t, HEAT_HOLD_S)
         if held is not None and self._fire("heat", s.t):
             pid, comm = self._offer(busiest if busiest and busiest.cpu >= OFFER_MIN_CPU else None)
-            out.append(Anomaly(kind="heat", value=s.temp, since_s=int(held), pid=pid, comm=comm,
-                               detail=f"{busiest.comm} at {busiest.cpu:.0f}%" if busiest and busiest.cpu >= OFFER_MIN_CPU else ""))
+            busy = busiest if busiest and busiest.cpu >= OFFER_MIN_CPU else None
+            out.append(Anomaly(kind="heat", value=s.temp, since_s=int(held), pid=pid, comm=comm, name=self._named(busy),
+                               detail=f"{busy.label} is at {busy.cpu:.0f}%" if busy else ""))
 
         live = set()
         for p in s.procs:
             key = f"runaway:{p.pid}"
             live.add(key)
-            if p.comm in self.ignore:
+            if p.comm in self.ignore or p.label in self.ignore:
                 continue
             held = self._held(key, p.cpu >= RUNAWAY_PCT, s.t, RUNAWAY_HOLD_S)
             if held is not None and self._fire(key, s.t):
                 pid, comm = self._offer(p)
                 out.append(Anomaly(kind="runaway", value=round(p.cpu), since_s=int(held), pid=pid, comm=comm,
-                                   detail=p.comm))
+                                   name=p.label))
         for key in [k for k in self.since if k.startswith("runaway:") and k not in live]:
             del self.since[key]                    # the process is gone
 
@@ -129,7 +165,8 @@ class Detector:
             biggest = max(s.procs, key=lambda p: p.rss_mb, default=None)
             pid, comm = self._offer(biggest)
             out.append(Anomaly(kind="memory", value=s.mem_pct, since_s=int(held), pid=pid, comm=comm,
-                               detail=f"{biggest.comm} holds {biggest.rss_mb / 1024:.1f} GB" if biggest else ""))
+                               name=self._named(biggest),
+                               detail=f"{biggest.label} holds {biggest.rss_mb / 1024:.1f} GB" if biggest else ""))
 
         if s.battery is not None:
             if s.charging or s.battery >= BATTERY_REARM_PCT:
@@ -148,13 +185,13 @@ def describe(a: Anomaly, clickable: bool = True) -> tuple[str, str]:
     """notification summary and body, in his voice; built from fields, not a
     model. clickable=False: the window's version (it asks with the card)"""
     mins = max(1, round(a.since_s / 60))
-    offer = f" Click, and I will end {a.comm}." if a.pid and clickable else ""
+    offer = f" Click, and I will end {a.name}." if a.pid and clickable else ""
     if a.kind == "heat":
-        cause = f" {a.detail}, process {a.pid}." if a.pid else (f" {a.detail}." if a.detail else " No single process to blame.")
+        cause = f" {a.detail}." if a.detail else " No single process to blame."
         return f"Heat: {a.value:.0f} °C", f"{a.value:.0f} degrees for {mins} minute{'s' * (mins > 1)}.{cause}{offer}"
     if a.kind == "runaway":
-        return (f"{a.detail} is running away",
-                f"{a.detail}, process {a.pid}, has held {a.value:.0f}% of a core for {mins} minutes.{offer}")
+        return (f"{a.name} is running away",
+                f"{a.name} has held {a.value:.0f}% of a core for {mins} minutes.{offer}")
     if a.kind == "memory":
         detail = f" {a.detail}." if a.detail else ""
         return f"Memory: {a.value:.0f}% used", f"Memory at {a.value:.0f} percent.{detail}{offer}"
@@ -231,6 +268,17 @@ class Sampler:
             used = int(rest[11]) + int(rest[12])        # utime + stime
             ticks[pid] = used
             cpu = 100 * (used - self.prev[pid]) / self.hz / dt if dt and pid in self.prev else 0.0
-            procs.append(Proc(pid=pid, comm=comm, cpu=round(cpu, 1), rss_mb=round(rss_pages * self.page_mb)))
+            name = ""
+            if comm in INTERPRETERS or comm.startswith("python3.") or len(comm) == 15:   # the few worth a closer look
+                try:
+                    argv = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
+                except OSError:
+                    argv = []
+                try:
+                    exe = os.readlink(f"/proc/{pid}/exe")
+                except OSError:
+                    exe = ""
+                name = display_name(comm, [a for a in argv if a], exe)
+            procs.append(Proc(pid=pid, comm=comm, cpu=round(cpu, 1), rss_mb=round(rss_pages * self.page_mb), name=name))
         self.prev, self.prev_t = ticks, t
         return Snapshot(t=t, temp=temp, mem_pct=mem_pct, battery=battery, charging=charging, disks=disks, procs=procs)
