@@ -343,7 +343,7 @@ hl.bind("ALT + Tab", function()
 end)
 
 -- Screenshots: saved to ~/Pictures/Screenshots, copied, then a matrix-bar toast
--- with preview + Copy / Open / Folder / Delete (matrix-bar/scripts/screenshot.sh)
+-- with Copy / Open / Folder / Delete, text only (matrix-bar/scripts/screenshot.sh)
 local shotScript = "~/.config/quickshell/matrix-bar/scripts/screenshot.sh"
 local shotArea = shotScript .. " area"
 local shotFull = shotScript .. " full"

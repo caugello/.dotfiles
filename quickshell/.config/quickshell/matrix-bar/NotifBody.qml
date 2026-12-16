@@ -47,25 +47,6 @@ ColumnLayout {
         maximumLineCount: 3
         elide: Text.ElideRight
     }
-    // image (image-path / image-data hint): screenshot previews, avatars
-    Image {
-        readonly property string src: nb.notification?.image ?? ""
-        // Quickshell routes image-path hints through the icon provider
-        // ("image://icon//abs/path.png"), which can't load files → load them directly
-        readonly property string url: {
-            const m = src.match(/^image:\/\/icon\/(\/.+)$/)
-            return m ? "file://" + m[1] : src.startsWith("/") ? "file://" + src : src
-        }
-        visible: src !== "" && status === Image.Ready
-        source: url
-        Layout.fillWidth: true
-        Layout.topMargin: 6
-        Layout.preferredHeight: visible ? Math.min(150, implicitHeight * width / Math.max(1, implicitWidth)) : 0
-        fillMode: Image.PreserveAspectFit
-        horizontalAlignment: Image.AlignLeft
-        asynchronous: true
-        sourceSize.width: 640
-    }
     // non-default actions as buttons (default = click the card)
     RowLayout {
         readonly property var extra: (nb.notification?.actions ?? []).filter(a => a.identifier !== "default")

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # screenshot.sh area|full — grab to ~/Pictures/Screenshots, copy to the
-# clipboard, then a matrix-bar toast with a preview and actions:
+# clipboard, then a matrix-bar toast (text only, no preview) with actions:
 #   Copy · Open · Folder · Delete     (click the toast = Open)
 # notify-send -A blocks until an action or dismissal; capped at 120s so stale
 # toasts don't leave waiting processes behind.
@@ -20,7 +20,6 @@ wl-copy --type image/png < "$f"
 
 size=$(identify -format '%wx%h' "$f" 2>/dev/null || true)
 action=$(timeout 120 notify-send -a Screenshot -t 12000 \
-    -h "string:image-path:$f" \
     -A default=Open -A copy=Copy -A open=Open -A folder=Folder -A delete=Delete \
     "Screenshot copied" "$(basename "$f")${size:+  ·  $size}")
 
